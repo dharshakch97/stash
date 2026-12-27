@@ -1,0 +1,10 @@
+{
+  "platforms": [
+    "android"
+  ],
+  "android": {
+    "modules": [
+      "app.stash.downloader.StashDownloaderModule"
+    ]
+  }
+}

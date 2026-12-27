@@ -1,0 +1,201 @@
+package app.stash.downloader
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.functions.Coroutine
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileNotFoundException
+
+private const val PICK_FOLDER = 4310
+private const val PROCESS = "stash"
+private const val DAY = 24 * 60 * 60 * 1000L
+
+class StashError(message: String, cause: Throwable? = null) : CodedException("STASH", message, cause)
+
+class StashDownloaderModule : Module() {
+  private val context: Context get() = appContext.reactContext ?: throw StashError("The app is not ready yet.")
+  private val resolver get() = context.contentResolver
+  private val prefs get() = context.getSharedPreferences("stash", Context.MODE_PRIVATE)
+  private val temp get() = File(context.cacheDir, "downloads")
+  private var picking: Promise? = null
+
+  override fun definition() = ModuleDefinition {
+    Name("StashDownloader")
+    Events("onLine")
+
+    // ---------- the folder the owner chose ----------
+    AsyncFunction("getFolder") Coroutine { -> withContext(Dispatchers.IO) { chosenTree()?.let { shownName(it) } } }
+
+    AsyncFunction("pickFolder") { promise: Promise ->
+      val activity = appContext.currentActivity ?: throw StashError("Open the app and try again.")
+      picking?.resolve(null)
+      picking = promise
+      // Older Android versions hide the phone's own storage in the picker unless asked to show it.
+      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        .putExtra("android.content.extra.SHOW_ADVANCED", true)
+        .putExtra("android.provider.extra.SHOW_ADVANCED", true)
+      activity.startActivityForResult(intent, PICK_FOLDER)
+    }
+
+    OnActivityResult { _, result ->
+      if (result.requestCode == PICK_FOLDER) {
+        val promise = picking
+        picking = null
+        val tree = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || tree == null) {
+          promise?.resolve(null)
+        } else {
+          try {
+            val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            resolver.takePersistableUriPermission(tree, access)
+            prefs.edit().putString("tree", tree.toString()).apply()
+            promise?.resolve(shownName(tree))
+          } catch (e: Exception) {
+            promise?.reject(StashError("That folder cannot be used. Choose another.", e))
+          }
+        }
+      }
+    }
+
+    // ---------- yt-dlp ----------
+    AsyncFunction("prepare") Coroutine { -> withContext(Dispatchers.IO) { prepare() } }
+
+    AsyncFunction("run") Coroutine { args: List<String>, url: String ->
+      withContext(Dispatchers.IO) {
+        // "--" ends the options, so a link can never be read as one.
+        val request = YoutubeDLRequest(url).addCommands(args + "--")
+        try {
+          YoutubeDL.getInstance().execute(request, PROCESS, false) { _, _, line -> sendEvent("onLine", mapOf("line" to line)) }.out
+        } catch (e: YoutubeDL.CanceledException) {
+          throw StashError("CANCELLED")
+        } catch (e: Exception) {
+          throw StashError(e.message ?: "yt-dlp stopped.", e)
+        }
+      }
+    }
+
+    Function("cancel") { YoutubeDL.getInstance().destroyProcessById(PROCESS); Unit }
+
+    AsyncFunction("newTemp") Coroutine { -> withContext(Dispatchers.IO) { temp.deleteRecursively(); temp.mkdirs(); temp.absolutePath } }
+    AsyncFunction("clearTemp") Coroutine { -> withContext(Dispatchers.IO) { temp.deleteRecursively(); Unit } }
+
+    // ---------- files ----------
+    AsyncFunction("keep") Coroutine { file: String, app: String, folder: String, name: String ->
+      withContext(Dispatchers.IO) { keep(File(file), app, folder, name) }
+    }
+    AsyncFunction("list") Coroutine { -> withContext(Dispatchers.IO) { list() } }
+  }
+
+  @Synchronized
+  private fun prepare(): String {
+    val ytdlp = YoutubeDL.getInstance()
+    try {
+      ytdlp.init(context)
+      FFmpeg.getInstance().init(context)
+    } catch (e: Exception) {
+      throw StashError("The downloader could not start on this phone.", e)
+    }
+    if (System.currentTimeMillis() - prefs.getLong("updated", 0) > DAY) {
+      try {
+        ytdlp.updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+        prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
+      } catch (_: Exception) { /* offline: keep the version it has */ }
+    }
+    return ytdlp.version(context) ?: "built in"
+  }
+
+  private fun chosenTree(): Uri? {
+    val saved = prefs.getString("tree", null) ?: return null
+    val tree = Uri.parse(saved)
+    val allowed = resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
+    return if (allowed && exists(rootOf(tree))) tree else null
+  }
+
+  private fun rootOf(tree: Uri): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+
+  private fun exists(doc: Uri) = try {
+    resolver.query(doc, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } ?: false
+  } catch (_: Exception) { false }
+
+  private fun nameOf(doc: Uri): String =
+    resolver.query(doc, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "your folder"
+
+  /** The top of the storage has no useful name of its own: Android calls it "0". */
+  private fun shownName(tree: Uri): String = when (val id = DocumentsContract.getTreeDocumentId(tree)) {
+    "primary:" -> "Phone storage"
+    else -> if (id.endsWith(":")) "SD card" else nameOf(rootOf(tree))
+  }
+
+  private class Entry(val uri: Uri, val name: String, val isFolder: Boolean, val size: Long, val time: Long)
+
+  private fun children(folder: Uri): List<Entry> {
+    val query = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getDocumentId(folder))
+    val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
+    val out = mutableListOf<Entry>()
+    resolver.query(query, columns, null, null, null)?.use { c ->
+      while (c.moveToNext()) {
+        out += Entry(DocumentsContract.buildDocumentUriUsingTree(folder, c.getString(0)), c.getString(1) ?: "", c.getString(2) == Document.MIME_TYPE_DIR, c.getLong(3), c.getLong(4))
+      }
+    }
+    return out
+  }
+
+  private fun child(folder: Uri, name: String) = children(folder).firstOrNull { it.isFolder && it.name.equals(name, ignoreCase = true) }?.uri
+
+  private fun childOrNew(folder: Uri, name: String): Uri = child(folder, name)
+    ?: DocumentsContract.createDocument(resolver, folder, Document.MIME_TYPE_DIR, name)
+    ?: throw StashError("The folder $name could not be created.")
+
+  /** The Stash folder. When the owner picks a folder already called Stash, that one is used. */
+  private fun stash(create: Boolean): Uri? {
+    val tree = chosenTree() ?: throw StashError("Choose a folder for your videos first.")
+    val root = rootOf(tree)
+    if (nameOf(root).equals("Stash", ignoreCase = true)) return root
+    return if (create) childOrNew(root, "Stash") else child(root, "Stash")
+  }
+
+  private fun keep(file: File, app: String, folder: String, name: String): String {
+    // Only files from our own temporary folder may be moved out.
+    if (!file.canonicalPath.startsWith(temp.canonicalPath + File.separator) || !file.isFile) throw StashError("The finished video was not found.")
+    val target = childOrNew(childOrNew(stash(true)!!, app), folder)
+    val type = if (file.extension == "m4a") "audio/mp4" else "video/mp4"
+    // Android adds " (1)" when the name is taken.
+    val doc = DocumentsContract.createDocument(resolver, target, type, "$name.${file.extension}") ?: throw StashError("The video could not be put in its folder.")
+    try {
+      (resolver.openOutputStream(doc) ?: throw FileNotFoundException()).use { out -> file.inputStream().use { it.copyTo(out, 1 shl 20) } }
+    } catch (e: Exception) {
+      try { DocumentsContract.deleteDocument(resolver, doc) } catch (_: Exception) { }
+      throw StashError("The video could not be put in its folder. Check that there is enough space.", e)
+    }
+    file.delete()
+    return doc.toString()
+  }
+
+  private fun list(): List<Map<String, Any>> {
+    val root = stash(false) ?: return emptyList()
+    val out = mutableListOf<Map<String, Any>>()
+    for (app in children(root)) if (app.isFolder && !app.name.startsWith(".")) {
+      for (folder in children(app.uri)) if (folder.isFolder) {
+        for (f in children(folder.uri)) if (!f.isFolder && f.name.substringAfterLast('.', "").lowercase() in TYPES) {
+          out += mapOf("uri" to f.uri.toString(), "name" to f.name, "app" to app.name, "folder" to folder.name, "size" to f.size.toDouble(), "savedAt" to f.time.toDouble())
+        }
+      }
+    }
+    return out.sortedByDescending { it["savedAt"] as Double }
+  }
+}
+
+private val TYPES = setOf("mp4", "m4v", "mov", "webm", "mkv", "m4a", "mp3")

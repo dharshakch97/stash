@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { matchLink, safeName } from '@stash/shared';
+import { explain, formatArgs, matchLink, safeName } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
 const lib = await import('../src/library.ts');
-const { explain, formatArgs, qualitiesFrom } = await import('../src/downloader.ts');
+const { qualitiesFrom } = await import('../src/downloader.ts');
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const put = (rel: string, text = rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
@@ -121,7 +121,7 @@ test('qualities use the shorter side, so upright videos are labelled correctly',
 });
 
 test('errors say what to do', () => {
-  assert.match(explain('ERROR: [Instagram] x: login required', 'instagram'), /profile page/);
-  assert.match(explain("ERROR: [youtube] Sign in to confirm you're not a bot", 'youtube'), /not a bot/);
-  assert.match(explain('', 'x'), /could not be downloaded/);
+  assert.match(explain('ERROR: [Instagram] x: login required', 'instagram', 'Use the profile page.'), /profile page/);
+  assert.match(explain("ERROR: [youtube] Sign in to confirm you're not a bot", 'youtube', ''), /not a bot/);
+  assert.match(explain('', 'x', ''), /could not be downloaded/);
 });

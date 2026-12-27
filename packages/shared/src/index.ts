@@ -1,3 +1,5 @@
+export { explain, formatArgs } from './ytdlp.ts';
+
 export type AppId = 'youtube' | 'instagram' | 'x';
 
 export interface AppInfo {

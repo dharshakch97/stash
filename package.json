@@ -21,7 +21,8 @@
     "typescript": "^7.1.2"
   },
   "workspaces": [
-    "apps/*",
+    "apps/server",
+    "apps/web",
     "packages/*"
   ]
 }

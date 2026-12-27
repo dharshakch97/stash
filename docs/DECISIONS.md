@@ -25,6 +25,7 @@ The owner likes videos on Instagram, YouTube and X and wants to keep them to wat
 6. **Threads was put on hold.** Neither yt-dlp nor gallery-dl supported it when checked on 26 December 2026.
 7. **The phone app will be an Android APK.** On 27 December 2026 the owner ruled out using the Mac as the downloader for the phone, because it needs two devices switched on. A cloud server was discussed and not chosen: YouTube often blocks them. The app will ask where to keep videos when first opened.
 8. **The code became a monorepo with Docker**, before starting the Android app. Docker runs the server and web app. It does not run the phone app.
+9. **The APK is shared by link**, built by GitHub Actions and published as a GitHub release. The owner wants a link for a few people, not a wide release.
 
 ## Technical choices
 

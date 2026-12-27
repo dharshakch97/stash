@@ -33,6 +33,18 @@ Without Node, use `docker compose up --build`. Open http://localhost:4310. It us
 
 Two things work only with `npm start`: "Show in Finder", and using your browser login for posts that need one. If downloads start failing, run `npm run docker:update`.
 
+## Android app (test version)
+
+On an Android phone, version 7 or newer, open this link, then open the downloaded file to install it:
+
+https://github.com/dharshakch97/stash/releases/latest/download/stash.apk
+
+It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, saves pasted links there and plays them. Keep the app open while it saves.
+
+To publish a new version, open **Actions > Android APK > Run workflow** on GitHub. The link above always gives the newest one.
+
+To build it on a Mac, install Java 17 and the Android SDK, set `JAVA_HOME` and `ANDROID_HOME`, then run `npm install` and `npm run apk` in `apps/mobile`.
+
 ## Where your videos are
 
 In `~/Movies/Stash`, in real folders you can open in Finder:
@@ -58,7 +70,7 @@ Save videos for your own viewing. They belong to the people who made them.
 
 ## Not included yet
 
-Threads, the phone app, sign-up, and selecting several videos at once.
+Threads, the full phone app, sign-up, and selecting several videos at once.
 
 ## How the code is arranged
 
@@ -66,6 +78,7 @@ One repository with npm workspaces. Run every command from the top folder.
 
 - `apps/server/` the API. In `src/`: `library.ts` reads and changes the real folders, `downloader.ts` runs yt-dlp one download at a time, `db.ts` is SQLite for what a file cannot hold, `index.ts` answers only to this computer
 - `apps/web/` the React pages
+- `apps/mobile/` the Android app, with its own `npm install`. The Kotlin part that runs yt-dlp is in `modules/stash-downloader`
 - `packages/shared/` link matching, safe names and types used by every app
 - `Dockerfile`, `compose.yaml` the server and web pages in one container
 

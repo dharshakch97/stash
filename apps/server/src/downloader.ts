@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '@stash/shared';
+import { explain, formatArgs, matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '@stash/shared';
 import { IN_DOCKER, TEMP, YTDLP } from './config.ts';
 import { db, getSettings } from './db.ts';
 import { addSaved, folderPath, freePath, UserError } from './library.ts';
@@ -19,20 +19,9 @@ function commonArgs(app: AppId): string[] {
   return args;
 }
 
-/** Turns yt-dlp's error into something a person can act on. The original text is kept at the end. */
-export function explain(stderr: string, app: AppId): string {
-  const line = stderr.split('\n').filter((l) => l.startsWith('ERROR')).pop()?.replace(/^ERROR:\s*/, '').trim() ?? '';
-  const l = line.toLowerCase();
-  let help = '';
-  if (/not a bot|sign in to confirm/.test(l)) help = 'YouTube is asking to confirm you are not a bot. Wait a while, then try again.';
-  else if (/no video|there is no video|unsupported url/.test(l)) help = 'There is no video at that link.';
-  else if (/login|log in|cookies|private|rate-limit|registered users|not available.*(logged|authentic)/.test(l)) help = app === 'youtube' ? 'This video is private or needs a login.' : IN_DOCKER ? 'This post needs a login, which does not work in Docker. Stop Docker and use npm start instead.' : 'This post needs a login. Choose a browser you are logged in with on your profile page, then try again.';
-  else if (/http error 404|video unavailable|has been removed|does not exist/.test(l)) help = 'That video was not found. It may have been deleted.';
-  else if (/requested format/.test(l)) help = 'That quality is not available. Choose another.';
-  else if (/http error 403|unable to extract|nsig|signature/.test(l)) help = 'The site has changed something. Update yt-dlp, then try again.';
-  else if (/getaddrinfo|resolve|timed out|connection|network/.test(l)) help = 'Could not reach the site. Check your internet connection.';
-  return [help || 'The video could not be downloaded.', line && `(${line.slice(0, 300)})`].filter(Boolean).join(' ');
-}
+const loginHelp = IN_DOCKER
+  ? 'This post needs a login, which does not work in Docker. Stop Docker and use npm start instead.'
+  : 'This post needs a login. Choose a browser you are logged in with on your profile page, then try again.';
 
 const notFound = (e: NodeJS.ErrnoException) => (e.code === 'ENOENT' ? 'yt-dlp is not installed. In Terminal, run: brew install yt-dlp ffmpeg' : e.message);
 
@@ -81,7 +70,7 @@ export async function preview(raw: string): Promise<Preview> {
     child.stderr.setEncoding('utf8').on('data', (d) => { err += d; });
     child.on('error', (e) => reject(new UserError(notFound(e), 503)));
     child.on('close', (code) => {
-      if (code !== 0) return reject(new UserError(explain(err, link.app), 422));
+      if (code !== 0) return reject(new UserError(explain(err, link.app, loginHelp), 422));
       try { resolve(JSON.parse(out)); } catch { reject(new UserError('The site sent back something unexpected.', 502)); }
     });
   });
@@ -159,13 +148,6 @@ export function startQueue() {
 }
 export const stopQueue = () => { if (current) stop(current.child); };
 
-export function formatArgs(quality: string): string[] {
-  if (quality === 'audio') return ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a'];
-  // "res" is the shorter side, so 1080 also means 1080 wide for upright videos. H.264 plays everywhere.
-  const sort = quality === 'best' ? 'vcodec:h264,acodec:aac' : `res:${quality},vcodec:h264,acodec:aac`;
-  return ['-f', 'bv*+ba/b', '-S', sort, '--merge-output-format', 'mp4', '--remux-video', 'mp4'];
-}
-
 function next() {
   if (current) return;
   const job = db.prepare("SELECT * FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1").get() as unknown as JobRow | undefined;
@@ -211,7 +193,7 @@ function next() {
       const now = getJob(job.id); // gone if it was cancelled; the folder may have been renamed
       if (now) {
         if (startError) setJob(job.id, 'failed', 0, startError);
-        else if (code !== 0 || !file || !fs.existsSync(file)) setJob(job.id, 'failed', 0, explain(err, job.app));
+        else if (code !== 0 || !file || !fs.existsSync(file)) setJob(job.id, 'failed', 0, explain(err, job.app, loginHelp));
         else {
           const target = folderPath(now.app, now.folder);
           fs.mkdirSync(target, { recursive: true });
