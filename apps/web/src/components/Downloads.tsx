@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { Job } from '../../shared/types.ts';
+import type { Job } from '@stash/shared';
 import { api } from '../api.ts';
 import { isActive, useStore } from '../store.tsx';
 

@@ -1,0 +1,12 @@
+services:
+  stash:
+    build: .
+    image: stash
+    init: true
+    ports:
+      # Keep 127.0.0.1: Stash has no login and can delete files, so other devices must not reach it.
+      - "127.0.0.1:${PORT:-4310}:4310"
+    volumes:
+      - "${STASH_DIR:-${HOME}/Movies/Stash}:/stash"
+    environment:
+      STASH_SHOWN_AS: "${STASH_DIR:-${HOME}/Movies/Stash}"

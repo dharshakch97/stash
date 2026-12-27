@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { APPS, type AppId } from '../../shared/types.ts';
+import { APPS, type AppId } from '@stash/shared';
 import { api } from '../api.ts';
 import { useStore } from '../store.tsx';
 import { Icon } from './Icon.tsx';

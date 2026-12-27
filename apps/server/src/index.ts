@@ -4,8 +4,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { AppId, Health, Settings } from '../shared/types.ts';
-import { FFMPEG, PORT, ROOT, YTDLP } from './config.ts';
+import type { AppId, Health, Settings } from '@stash/shared';
+import { FFMPEG, HOST, IN_DOCKER, PORT, SHOWN_ROOT, YTDLP } from './config.ts';
 import { getSettings, saveSettings } from './db.ts';
 import * as downloads from './downloader.ts';
 import * as library from './library.ts';
@@ -46,6 +46,7 @@ app.delete('/api/videos/:id', async (req) => { library.deleteVideo(idOf(req)); r
 
 app.post('/api/videos/:id/show', async (req) => {
   const file = library.fullPath(library.getRow(idOf(req)));
+  if (IN_DOCKER) throw new library.UserError('Finder cannot be opened from Docker. Open the Stash folder yourself.');
   if (process.platform === 'darwin') await run('open', ['-R', file]);
   else if (process.platform === 'win32') await run('explorer', [`/select,${file}`]).catch(() => {});
   else await run('xdg-open', [path.dirname(file)]);
@@ -125,7 +126,7 @@ app.get('/api/health', async (): Promise<Health> => {
 });
 
 // ---------- the built web page ----------
-const dist = path.resolve(import.meta.dirname, '../dist');
+const dist = path.resolve(import.meta.dirname, '../../web/dist');
 if (fs.existsSync(dist)) await app.register(fastifyStatic, { root: dist });
 app.setNotFoundHandler((req, reply) => {
   if (req.method === 'GET' && !req.url.startsWith('/api') && fs.existsSync(path.join(dist, 'index.html'))) return reply.sendFile('index.html');
@@ -135,13 +136,13 @@ app.setNotFoundHandler((req, reply) => {
 library.ensureDefaults();
 library.scan();
 try {
-  await app.listen({ port: PORT, host: '127.0.0.1' });
+  await app.listen({ port: PORT, host: HOST });
 } catch (e) {
   if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw e;
   console.error(`\n  Port ${PORT} is already in use. Stash may already be running: http://localhost:${PORT}\n`);
   process.exit(1);
 }
 downloads.startQueue();
-console.log(`\n  Stash is running:  http://localhost:${PORT}\n  Videos are kept in: ${ROOT}\n`);
+console.log(`\n  Stash is running:  http://localhost:${PORT}\n  Videos are kept in: ${SHOWN_ROOT}\n`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { downloads.stopQueue(); process.exit(0); });

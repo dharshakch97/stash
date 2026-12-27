@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { APPS, safeName, type AppId, type Library, type Video } from '../shared/types.ts';
-import { FFMPEG, FFPROBE, ROOT, THUMBS } from './config.ts';
+import { APPS, safeName, type AppId, type Library, type Video } from '@stash/shared';
+import { FFMPEG, FFPROBE, IN_DOCKER, ROOT, SHOWN_ROOT, THUMBS } from './config.ts';
 import { db } from './db.ts';
 
 const run = promisify(execFile);
@@ -16,7 +16,7 @@ export class UserError extends Error {
 }
 
 export interface VideoRow {
-  id: number; path: string; inode: string; size: number; missing: number; saved_at: string;
+  id: number; path: string; inode: string; size: number; mtime: string; missing: number; saved_at: string;
   source_url: string | null; original_title: string | null; duration: number | null;
   width: number | null; height: number | null; probed: number; note: string; position: number;
 }
@@ -54,12 +54,12 @@ function listDirs(dir: string): string[] {
 
 /** Brings the database in line with the files that are really there. */
 export function scan(): Library {
-  if (!fs.existsSync(ROOT)) throw new UserError(`The Stash folder is missing: ${ROOT}`, 503);
+  if (!fs.existsSync(ROOT)) throw new UserError(`The Stash folder is missing: ${SHOWN_ROOT}`, 503);
   ensureDefaults();
 
   const rows = db.prepare('SELECT * FROM videos').all() as unknown as VideoRow[];
   const byPath = new Map(rows.map((r) => [r.path, r]));
-  const found = new Map<string, { inode: string; size: number; time: Date }>();
+  const found = new Map<string, { inode: string; size: number; mtime: string; time: Date }>();
   const apps: Library['apps'] = [];
 
   for (const app of APPS) {
@@ -73,29 +73,40 @@ export function scan(): Library {
         if (!e.isFile() || e.name.startsWith('.') || !(VIDEO_TYPES.has(ext) || AUDIO_TYPES.has(ext))) continue;
         const rel = path.join(app.name, folder, e.name);
         const st = fs.statSync(path.join(ROOT, rel), { bigint: true });
-        found.set(rel, { inode: String(st.ino), size: Number(st.size), time: st.birthtimeMs > 0n ? st.birthtime : st.mtime });
+        found.set(rel, { inode: String(st.ino), size: Number(st.size), mtime: String(st.mtimeNs), time: st.birthtimeMs > 0n ? st.birthtime : st.mtime });
       }
     }
   }
 
   // A file that moved or was renamed outside the app keeps its inode, so its notes can follow it.
   const lost = new Map(rows.filter((r) => !found.has(r.path)).map((r) => [r.inode, r]));
+  // Docker on a Mac gives a moved file a new inode, so size and exact modified time are the second way
+  // to know it. Used only when one missing file and one new file match, never as a guess.
+  const added = [...found].filter(([rel]) => !byPath.has(rel)).map(([, f]) => f);
+  const sameFile = (f: { size: number; mtime: string }) => {
+    const like = (x: { size: number; mtime: string }) => x.size === f.size && x.mtime === f.mtime;
+    const matches = [...lost.values()].filter(like);
+    return matches.length === 1 && added.filter(like).length === 1 ? matches[0] : undefined;
+  };
   db.exec('BEGIN');
   try {
     for (const [rel, f] of found) {
       const known = byPath.get(rel);
       if (known) {
-        if (known.missing || known.inode !== f.inode || known.size !== f.size) {
-          db.prepare('UPDATE videos SET missing = 0, inode = ?, size = ?, probed = 0 WHERE id = ?').run(f.inode, f.size, known.id);
+        if (known.missing || known.inode !== f.inode || known.size !== f.size || known.mtime !== f.mtime) {
+          // Only the inode differs after switching between Docker and the Mac: no need to read the video again.
+          const same = known.size === f.size && (known.mtime === f.mtime || (!known.mtime && known.inode === f.inode));
+          db.prepare('UPDATE videos SET missing = 0, inode = ?, size = ?, mtime = ?, probed = ? WHERE id = ?').run(f.inode, f.size, f.mtime, same ? known.probed : 0, known.id);
         }
         continue;
       }
-      const moved = lost.get(f.inode);
-      if (moved && moved.size === f.size) {
-        db.prepare('UPDATE videos SET path = ?, missing = 0 WHERE id = ?').run(rel, moved.id);
-        lost.delete(f.inode);
+      const byInode = lost.get(f.inode);
+      const moved = byInode?.size === f.size ? byInode : sameFile(f);
+      if (moved) {
+        db.prepare('UPDATE videos SET path = ?, inode = ?, mtime = ?, missing = 0 WHERE id = ?').run(rel, f.inode, f.mtime, moved.id);
+        lost.delete(moved.inode);
       } else {
-        db.prepare('INSERT INTO videos (path, inode, size, saved_at) VALUES (?, ?, ?, ?)').run(rel, f.inode, f.size, f.time.toISOString());
+        db.prepare('INSERT INTO videos (path, inode, size, mtime, saved_at) VALUES (?, ?, ?, ?, ?)').run(rel, f.inode, f.size, f.mtime, f.time.toISOString());
       }
     }
     for (const r of lost.values()) if (!r.missing) db.prepare('UPDATE videos SET missing = 1 WHERE id = ?').run(r.id);
@@ -107,7 +118,7 @@ export function scan(): Library {
   void probeNew();
 
   const live = db.prepare('SELECT * FROM videos WHERE missing = 0 ORDER BY saved_at DESC, id DESC').all() as unknown as VideoRow[];
-  return { root: ROOT, apps, videos: live.map(toVideo) };
+  return { root: SHOWN_ROOT, inDocker: IN_DOCKER, apps, videos: live.map(toVideo) };
 }
 
 export function toVideo(r: VideoRow): Video {
@@ -244,8 +255,8 @@ export function addSaved(file: string, info: { url: string; originalTitle: strin
   const rel = path.relative(ROOT, file);
   const st = fs.statSync(file, { bigint: true });
   db.prepare('DELETE FROM videos WHERE path = ?').run(rel);
-  const r = db.prepare('INSERT INTO videos (path, inode, size, saved_at, source_url, original_title) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(rel, String(st.ino), Number(st.size), new Date().toISOString(), info.url, info.originalTitle);
+  const r = db.prepare('INSERT INTO videos (path, inode, size, mtime, saved_at, source_url, original_title) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(rel, String(st.ino), Number(st.size), String(st.mtimeNs), new Date().toISOString(), info.url, info.originalTitle);
   void probeNew();
   return Number(r.lastInsertRowid);
 }

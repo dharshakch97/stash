@@ -21,6 +21,18 @@ Open http://localhost:4310. Press Ctrl+C in Terminal to stop.
 
 While changing the code, use `npm run dev` and open http://localhost:5180 instead.
 
+## Or start it with Docker
+
+You need only Docker Desktop. yt-dlp and ffmpeg are inside the container.
+
+```bash
+npm run docker
+```
+
+Without Node, use `docker compose up --build`. Open http://localhost:4310. It uses the same Stash folder, so run either this or `npm start`, never both at once.
+
+Two things work only with `npm start`: "Show in Finder", and using your browser login for posts that need one. If downloads start failing, run `npm run docker:update`.
+
 ## Where your videos are
 
 In `~/Movies/Stash`, in real folders you can open in Finder:
@@ -50,11 +62,11 @@ Threads, the phone app, sign-up, and selecting several videos at once.
 
 ## How the code is arranged
 
-- `server/library.ts` reads and changes the real folders
-- `server/downloader.ts` runs yt-dlp, one download at a time
-- `server/db.ts` SQLite, for what a file cannot hold
-- `server/index.ts` the API, which answers only to this computer
-- `shared/types.ts` link matching and types used on both sides
-- `src/` the React pages
+One repository with npm workspaces. Run every command from the top folder.
+
+- `apps/server/` the API. In `src/`: `library.ts` reads and changes the real folders, `downloader.ts` runs yt-dlp one download at a time, `db.ts` is SQLite for what a file cannot hold, `index.ts` answers only to this computer
+- `apps/web/` the React pages
+- `packages/shared/` link matching, safe names and types used by every app
+- `Dockerfile`, `compose.yaml` the server and web pages in one container
 
 `npm test` checks the links, names and folder rules.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { APPS, matchLink, type AppId } from '../../shared/types.ts';
+import { APPS, matchLink, type AppId } from '@stash/shared';
 import { Downloads } from '../components/Downloads.tsx';
 import { SaveDialog } from '../components/SaveDialog.tsx';
 import { useView, VideoList, ViewSwitch } from '../components/VideoList.tsx';

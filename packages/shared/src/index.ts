@@ -102,6 +102,8 @@ export interface Folder { name: string; isDefault: boolean }
 
 export interface Library {
   root: string;
+  /** Running in a container, where Finder and browser logins are out of reach. */
+  inDocker: boolean;
   apps: { id: AppId; folders: Folder[] }[];
   videos: Video[];
 }

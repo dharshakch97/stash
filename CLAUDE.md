@@ -8,7 +8,7 @@ Read `docs/DECISIONS.md` for how the project got here, what was ruled out and wh
 
 - **Videos stay on the device.** Never upload them or add cloud storage. The app shows the videos in the Stash folder, with the same paths as on disk.
 - **Threads is on hold.** Pasting a Threads link shows "not supported yet". Do not build it until asked.
-- **Web app first.** A phone app comes later.
+- **Web app first, then an Android app.** The owner chose an Android APK on 27 December 2026. It downloads on the phone itself, with no server, and asks on first launch which folder to use. It will live in `apps/mobile`. Not started yet.
 - **Private use for now.** No sign-up or login. The owner will look at accounts for other people later.
 - **The name is "Stash" for now.**
 - New downloads go to the app's own subfolder by default. The owner can name the video before downloading, and later move it to any existing subfolder or a new one.
@@ -25,7 +25,11 @@ npm start            # builds, then serves http://localhost:4310
 npm run dev          # http://localhost:5180 with live reload, API on 4310
 npm test             # links, names, folder rules, qualities, error messages
 npm run typecheck
+npm run docker         # the same app in Docker, on 4310
+npm run docker:update  # rebuild with the newest yt-dlp
 ```
+
+This is an npm workspaces monorepo: `apps/*` and `packages/*`. Import shared code as `@stash/shared`.
 
 Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
 
@@ -33,25 +37,27 @@ Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
 
 | Path | What it does |
 |---|---|
-| `shared/types.ts` | Link matching (`matchLink`), safe file names (`safeName`), the list of apps, shared types |
-| `server/config.ts` | Paths and settings from the environment |
-| `server/library.ts` | Scans, moves, renames and deletes the real files and folders |
-| `server/downloader.ts` | Previews, the download queue, yt-dlp arguments, readable errors |
-| `server/db.ts` | SQLite tables and profile settings |
-| `server/index.ts` | Fastify API and the local-only security checks |
-| `src/store.tsx` | Shared page state, refreshing and job polling |
-| `src/pages/`, `src/components/` | React screens |
-| `src/styles.css` | All styling. App colours are the `.app-youtube`, `.app-instagram`, `.app-x` classes |
+| `packages/shared/src/index.ts` | Link matching (`matchLink`), safe file names (`safeName`), the list of apps, shared types |
+| `apps/server/src/config.ts` | Paths and settings from the environment |
+| `apps/server/src/library.ts` | Scans, moves, renames and deletes the real files and folders |
+| `apps/server/src/downloader.ts` | Previews, the download queue, yt-dlp arguments, readable errors |
+| `apps/server/src/db.ts` | SQLite tables and profile settings |
+| `apps/server/src/index.ts` | Fastify API and the local-only security checks |
+| `Dockerfile`, `compose.yaml` | Server and web pages in one container |
+| `apps/web/src/store.tsx` | Shared page state, refreshing and job polling |
+| `apps/web/src/pages/`, `apps/web/src/components/` | React screens |
+| `apps/web/src/styles.css` | All styling. App colours are the `.app-youtube`, `.app-instagram`, `.app-x` classes |
 
 ## How it works, and what must stay true
 
 - **The folder is the library.** Default: `~/Movies/Stash/<App>/<Subfolder>/<name>.mp4`. `scan()` runs on every library request and updates the database to match the files, never the other way round.
 - **SQLite holds only what a file cannot:** source link, note, watch position, length, jobs, settings. It is in the hidden `.stash` folder inside the library, with thumbnails and unfinished downloads.
-- **Notes follow files moved in Finder** by matching the inode and size. Missing files are marked, not deleted from the database.
+- **Notes follow files moved in Finder** by matching the inode and size, or size and exact modified time when only one file fits (Docker on a Mac changes inodes). Missing files are marked, not deleted from the database.
 - **Never overwrite a video.** Use `freePath()`, which adds " (2)".
 - **Never build a path from user input directly.** Use `safeName()` and `folderPath()`, which refuse anything outside the Stash folder.
 - **yt-dlp runs through `spawn` without a shell**, with `--` before the link. Keep it that way.
 - **One download at a time**, into `.stash/tmp`, then moved into place when complete.
+- **Docker and `npm start` share one library, so never run both at once.** In the container the server listens on 0.0.0.0, and `compose.yaml` publishes it to 127.0.0.1 only. Finder and browser logins are turned off there (`IN_DOCKER`).
 - **The server listens on 127.0.0.1 only** and refuses other hosts, origins and cross-site requests, because it can delete files. Opening it to a phone or network needs a password and a deliberate decision.
 - **Quality means the shorter side**, so 1080p is right for upright videos too. H.264 is preferred because it plays everywhere.
 - Browser login (cookies) is off by default, is never used for YouTube, and is chosen in Profile.

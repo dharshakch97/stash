@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Settings } from '../shared/types.ts';
+import type { Settings } from '@stash/shared';
 import { HIDDEN } from './config.ts';
 
 /**
@@ -42,6 +42,11 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
+
+// Added later, so libraries made before it need the column.
+if (!db.prepare("SELECT 1 FROM pragma_table_info('videos') WHERE name = 'mtime'").get()) {
+  db.exec("ALTER TABLE videos ADD COLUMN mtime TEXT NOT NULL DEFAULT ''");
+}
 
 const DEFAULTS: Omit<Settings, 'joined'> = { name: '', username: '', quality: '1080', loginFrom: '' };
 

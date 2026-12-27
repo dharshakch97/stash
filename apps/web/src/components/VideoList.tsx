@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { APPS, type Video } from '../../shared/types.ts';
+import { APPS, type Video } from '@stash/shared';
 import { formatSize, formatTime } from '../api.ts';
 import { Icon } from './Icon.tsx';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { APPS } from '../../shared/types.ts';
+import { APPS } from '@stash/shared';
 import { api, formatSize, plural } from '../api.ts';
 import { useView, VideoList, ViewSwitch } from '../components/VideoList.tsx';
 import { useStore } from '../store.tsx';

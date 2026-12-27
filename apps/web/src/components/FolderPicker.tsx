@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AppId } from '../../shared/types.ts';
+import type { AppId } from '@stash/shared';
 import { api } from '../api.ts';
 import { useStore } from '../store.tsx';
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { APPS, type Health, type Settings } from '../../shared/types.ts';
+import { APPS, type Health, type Settings } from '@stash/shared';
 import { api, formatSize, plural } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { useStore } from '../store.tsx';
@@ -16,7 +16,7 @@ export function Profile() {
   useEffect(() => { api.health().then(setHealth, () => {}); }, []);
   if (!settings) return null;
 
-  const { videos, apps, root } = library!;
+  const { videos, apps, root, inDocker } = library!;
   const save = (patch: Partial<Settings>) => act(async () => setSettings(await api.saveSettings(patch)));
   const own = apps.reduce((n, a) => n + a.folders.filter((f) => !f.isDefault).length, 0);
   const seconds = videos.reduce((n, v) => n + (v.duration ?? 0), 0);
@@ -57,14 +57,14 @@ export function Profile() {
           <h2>When you save</h2>
           <div className="two">
             <label className="field">Usual quality<select value={settings.quality} onChange={(e) => save({ quality: e.target.value })}>{QUALITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <label className="field">Login for Instagram and X<select value={settings.loginFrom} onChange={(e) => save({ loginFrom: e.target.value })}>{BROWSERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="field">Login for Instagram and X<select disabled={inDocker} value={inDocker ? '' : settings.loginFrom} onChange={(e) => save({ loginFrom: e.target.value })}>{BROWSERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           </div>
-          <p className="quiet">Some posts only open when you are logged in. Choosing a browser lets the downloader use your login there. Saving a lot this way can get an account limited, so leave it off until a post needs it.</p>
+          <p className="quiet">{inDocker && 'Logins do not work in Docker. Use npm start when a post needs one. '}Some posts only open when you are logged in. Choosing a browser lets the downloader use your login there. Saving a lot this way can get an account limited, so leave it off until a post needs it.</p>
         </section>
         {health && <section>
           <h2>Downloader</h2>
           {health.ytdlp && health.ffmpeg
-            ? <p>yt-dlp {health.ytdlp} is ready. If downloads start failing, run <code>brew upgrade yt-dlp</code> in Terminal.</p>
+            ? <p>yt-dlp {health.ytdlp} is ready. If downloads start failing, run <code>{inDocker ? 'npm run docker:update' : 'brew upgrade yt-dlp'}</code> in Terminal.</p>
             : <p className="notice">{[!health.ytdlp && 'yt-dlp', !health.ffmpeg && 'ffmpeg'].filter(Boolean).join(' and ')} is missing. In Terminal, run <code>brew install yt-dlp ffmpeg</code>, then start Stash again.</p>}
         </section>}
       </div>

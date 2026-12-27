@@ -2,8 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '../shared/types.ts';
-import { TEMP, YTDLP } from './config.ts';
+import { matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '@stash/shared';
+import { IN_DOCKER, TEMP, YTDLP } from './config.ts';
 import { db, getSettings } from './db.ts';
 import { addSaved, folderPath, freePath, UserError } from './library.ts';
 
@@ -15,7 +15,7 @@ function commonArgs(app: AppId): string[] {
   const args = ['--ignore-config', '--no-playlist', '--playlist-items', '1', '--js-runtimes', `node:${process.execPath}`];
   const { loginFrom } = getSettings();
   // YouTube works without a login, and using one there risks the account for nothing.
-  if (app !== 'youtube' && BROWSERS.includes(loginFrom)) args.push('--cookies-from-browser', loginFrom);
+  if (!IN_DOCKER && app !== 'youtube' && BROWSERS.includes(loginFrom)) args.push('--cookies-from-browser', loginFrom);
   return args;
 }
 
@@ -26,7 +26,7 @@ export function explain(stderr: string, app: AppId): string {
   let help = '';
   if (/not a bot|sign in to confirm/.test(l)) help = 'YouTube is asking to confirm you are not a bot. Wait a while, then try again.';
   else if (/no video|there is no video|unsupported url/.test(l)) help = 'There is no video at that link.';
-  else if (/login|log in|cookies|private|rate-limit|registered users|not available.*(logged|authentic)/.test(l)) help = app === 'youtube' ? 'This video is private or needs a login.' : 'This post needs a login. Choose a browser you are logged in with on your profile page, then try again.';
+  else if (/login|log in|cookies|private|rate-limit|registered users|not available.*(logged|authentic)/.test(l)) help = app === 'youtube' ? 'This video is private or needs a login.' : IN_DOCKER ? 'This post needs a login, which does not work in Docker. Stop Docker and use npm start instead.' : 'This post needs a login. Choose a browser you are logged in with on your profile page, then try again.';
   else if (/http error 404|video unavailable|has been removed|does not exist/.test(l)) help = 'That video was not found. It may have been deleted.';
   else if (/requested format/.test(l)) help = 'That quality is not available. Choose another.';
   else if (/http error 403|unable to extract|nsig|signature/.test(l)) help = 'The site has changed something. Update yt-dlp, then try again.';

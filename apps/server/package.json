@@ -1,0 +1,21 @@
+{
+  "name": "@stash/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env src/index.ts",
+    "start": "tsx --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@stash/shared": "*",
+    "fastify": "^5.12.10",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5"
+  }
+}

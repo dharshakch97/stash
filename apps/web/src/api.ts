@@ -1,4 +1,4 @@
-import type { AppId, Health, Job, Library, Preview, Settings, Video } from '../shared/types.ts';
+import type { AppId, Health, Job, Library, Preview, Settings, Video } from '@stash/shared';
 
 async function call<T>(method: string, path: string, data?: unknown): Promise<T> {
   let res: Response;

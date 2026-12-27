@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { matchLink, safeName } from '../shared/types.ts';
+import { matchLink, safeName } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
-const lib = await import('../server/library.ts');
-const { explain, formatArgs, qualitiesFrom } = await import('../server/downloader.ts');
+const lib = await import('../src/library.ts');
+const { explain, formatArgs, qualitiesFrom } = await import('../src/downloader.ts');
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const put = (rel: string, text = rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
@@ -59,6 +59,31 @@ test('the library follows the real folder, and notes follow a moved file', () =>
 
   fs.rmSync(path.join(root, 'YouTube/Cooking/renamed.mp4'));
   assert.equal(lib.scan().videos.length, 0);
+});
+
+test('notes follow a moved file whose inode changed, but only when the match is certain', () => {
+  const when = new Date('2026-01-02T03:04:05Z');
+  // A copy with the same time has a new inode, which is how a move looks from inside Docker.
+  const copy = (from: string, to: string) => { put(to, fs.readFileSync(path.join(root, from), 'utf8')); fs.utimesSync(path.join(root, to), when, when); };
+  const start = (rel: string, text: string) => {
+    put(rel, text); fs.utimesSync(path.join(root, rel), when, when);
+    const v = lib.scan().videos.find((x) => x.path === path.normalize(rel))!;
+    lib.updateVideo(v.id, { note: text });
+    return v.id;
+  };
+  const find = (rel: string) => lib.scan().videos.find((v) => v.path === path.normalize(rel))!;
+
+  const id = start('Instagram/Reels/m.mp4', 'moved note');
+  copy('Instagram/Reels/m.mp4', 'Instagram/Posts/m.mp4');
+  fs.rmSync(path.join(root, 'Instagram/Reels/m.mp4'));
+  assert.deepEqual([find('Instagram/Posts/m.mp4').id, find('Instagram/Posts/m.mp4').note], [id, 'moved note']);
+
+  start('Instagram/Reels/n.mp4', 'unsure');
+  copy('Instagram/Reels/n.mp4', 'Instagram/Posts/n1.mp4');
+  copy('Instagram/Reels/n.mp4', 'Instagram/Posts/n2.mp4');
+  fs.rmSync(path.join(root, 'Instagram/Reels/n.mp4'));
+  assert.equal(find('Instagram/Posts/n1.mp4').note, '');
+  assert.equal(find('Instagram/Posts/n2.mp4').note, '');
 });
 
 test('moving and renaming change the real file and never overwrite', () => {

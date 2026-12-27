@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { APPS, safeName, type AppId, type Preview } from '../../shared/types.ts';
+import { APPS, safeName, type AppId, type Preview } from '@stash/shared';
 import { api, formatSize, formatTime } from '../api.ts';
 import { useStore } from '../store.tsx';
 import { FolderPicker } from './FolderPicker.tsx';

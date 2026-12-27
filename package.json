@@ -8,29 +8,20 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "dev": "concurrently -k -n server,web \"tsx watch --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts\" \"vite\"",
-    "build": "tsc --noEmit && vite build",
-    "start": "npm run build && tsx --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/*.test.ts"
-  },
-  "dependencies": {
-    "@fastify/static": "^11.0.0",
-    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
-    "@fontsource-variable/figtree": "^6.0.0",
-    "fastify": "^5.12.10",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8",
-    "tsx": "^4.23.16"
+    "dev": "concurrently -k -n server,web \"npm run dev -w @stash/server\" \"npm run dev -w @stash/web\"",
+    "build": "npm run typecheck && npm run build -w @stash/web",
+    "start": "npm run build && npm start -w @stash/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "docker": "docker compose up --build",
+    "docker:update": "docker compose build --pull --no-cache && docker compose up -d"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^10.1.0",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.6"
-  }
+    "typescript": "^7.1.2"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

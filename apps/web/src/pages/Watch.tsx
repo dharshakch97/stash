@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { APPS, type Video } from '../../shared/types.ts';
+import { APPS, type Video } from '@stash/shared';
 import { api, formatSize, formatTime } from '../api.ts';
 import { FolderPicker } from '../components/FolderPicker.tsx';
 import { Picture } from '../components/VideoList.tsx';
@@ -58,10 +58,10 @@ function Player({ video }: { video: Video }) {
         {video.isAudio
           ? <div className={`audio app-${video.app}`}><audio {...player} ref={media as never} /></div>
           : <video {...player} playsInline poster={video.position ? undefined : `/api/videos/${video.id}/thumb?v=${video.size}`} />}
-        {cannotPlay && <p className="notice">Your browser cannot play this file. Use Show in Finder and open it in another player.</p>}
+        {cannotPlay && <p className="notice">Your browser cannot play this file. Open it from your Stash folder in another player.</p>}
         <div><h1>{video.title}</h1><p className="quiet">In {appName}, {video.folder}. {[formatSize(video.size), video.type, video.quality].filter(Boolean).join(', ')}.</p></div>
         <div className="row actions">
-          <button className="button dark" onClick={() => act(() => api.showVideo(video.id))}>Show in Finder</button>
+          {!library!.inDocker && <button className="button dark" onClick={() => act(() => api.showVideo(video.id))}>Show in Finder</button>}
           <button className="button" aria-expanded={panel === 'move'} onClick={toggle('move')}>Move to folder</button>
           <button className="button" aria-expanded={panel === 'rename'} onClick={toggle('rename')}>Rename</button>
           {video.sourceUrl && <a className="button" href={video.sourceUrl} target="_blank" rel="noreferrer">Open original</a>}
