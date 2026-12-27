@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { matchLink, safeName } from '../shared/types.ts';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
+process.env.STASH_DIR = root;
+const lib = await import('../server/library.ts');
+const { explain, formatArgs, qualitiesFrom } = await import('../server/downloader.ts');
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+const put = (rel: string, text = rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+
+test('links are matched to the right app and subfolder', () => {
+  const cases: [string, string, string, string][] = [
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1&t=3s', 'youtube', 'Videos', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+    ['youtu.be/dQw4w9WgXcQ?si=abc', 'youtube', 'Videos', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+    ['https://m.youtube.com/shorts/abcdefghijk', 'youtube', 'Shorts', 'https://www.youtube.com/shorts/abcdefghijk'],
+    ['https://www.instagram.com/reel/ABC123/?igsh=zzz', 'instagram', 'Reels', 'https://www.instagram.com/reel/ABC123/'],
+    ['https://www.instagram.com/someone/p/ABC123/', 'instagram', 'Posts', 'https://www.instagram.com/p/ABC123/'],
+    ['https://www.instagram.com/stories/someone/123456/', 'instagram', 'Stories', 'https://www.instagram.com/stories/someone/123456/'],
+    ['https://twitter.com/someone/status/123?s=20', 'x', 'Videos', 'https://x.com/someone/status/123'],
+  ];
+  for (const [raw, app, folder, url] of cases) assert.deepEqual(matchLink(raw), { ok: true, app, folder, url });
+  for (const bad of ['', 'hello there', 'https://youtube.com/@channel', 'https://instagram.com/someone', 'https://x.com/someone', 'https://evil.com/x.com/a/status/1', 'https://notyoutube.com/watch?v=dQw4w9WgXcQ', 'https://threads.com/@a/post/b', 'file:///etc/passwd']) {
+    assert.equal(matchLink(bad).ok, false, bad);
+  }
+});
+
+test('names are made safe in any language', () => {
+  assert.equal(safeName('../../etc/passwd'), 'etc passwd');
+  assert.equal(safeName('a/b:c?'), 'a b c');
+  assert.equal(safeName('.hidden'), 'hidden');
+  assert.equal(safeName('టమాటా రైస్ 🍅'), 'టమాటా రైస్ 🍅');
+  assert.ok(Buffer.byteLength(safeName('అ'.repeat(300))) <= 200);
+  assert.equal(safeName('///', 'Untitled'), 'Untitled');
+});
+
+test('folders cannot point outside Stash', () => {
+  for (const bad of ['..', '../..', 'a/b', '', '.stash']) assert.throws(() => lib.folderPath('youtube', bad), bad);
+  assert.throws(() => lib.folderPath('threads', 'Videos'));
+});
+
+test('the library follows the real folder, and notes follow a moved file', () => {
+  put('YouTube/Videos/one.mp4');
+  put('YouTube/Videos/readme.txt');
+  let l = lib.scan();
+  assert.equal(l.videos.length, 1);
+  const id = l.videos[0].id;
+  lib.updateVideo(id, { note: 'keep me', position: 12 });
+
+  fs.mkdirSync(path.join(root, 'YouTube/Cooking'));
+  fs.renameSync(path.join(root, 'YouTube/Videos/one.mp4'), path.join(root, 'YouTube/Cooking/renamed.mp4'));
+  l = lib.scan();
+  assert.deepEqual(l.videos.map((v) => [v.id, v.title, v.folder, v.note]), [[id, 'renamed', 'Cooking', 'keep me']]);
+  assert.ok(l.apps[0].folders.some((f) => f.name === 'Cooking' && !f.isDefault));
+
+  fs.rmSync(path.join(root, 'YouTube/Cooking/renamed.mp4'));
+  assert.equal(lib.scan().videos.length, 0);
+});
+
+test('moving and renaming change the real file and never overwrite', () => {
+  put('X/Videos/a.mp4', 'first');
+  put('X/Videos/b.mp4', 'second!');
+  const b = lib.scan().videos.find((v) => v.title === 'b')!;
+  assert.equal(lib.updateVideo(b.id, { title: 'a' }).file, 'a (2).mp4');
+  assert.equal(fs.readFileSync(path.join(root, 'X/Videos/a.mp4'), 'utf8'), 'first');
+  lib.createFolder('x', 'Tech clips');
+  assert.equal(lib.updateVideo(b.id, { folder: 'Tech clips' }).path, path.join('X', 'Tech clips', 'a (2).mp4'));
+  assert.throws(() => lib.updateVideo(b.id, { folder: 'Nope' }));
+  assert.throws(() => lib.updateVideo(b.id, { title: '  ' }));
+});
+
+test('subfolders can be created, renamed and removed only when safe', () => {
+  assert.throws(() => lib.createFolder('x', 'Tech clips'), /already/);
+  assert.throws(() => lib.renameFolder('x', 'Videos', 'Other'));
+  assert.throws(() => lib.deleteFolder('x', 'Tech clips'), /first/);
+  lib.renameFolder('x', 'Tech clips', 'Code');
+  assert.ok(lib.scan().videos.some((v) => v.folder === 'Code'));
+  lib.createFolder('x', 'Empty');
+  lib.deleteFolder('x', 'Empty');
+  assert.ok(!fs.existsSync(path.join(root, 'X/Empty')));
+});
+
+test('qualities use the shorter side, so upright videos are labelled correctly', () => {
+  const q = qualitiesFrom([
+    { width: 1080, height: 1920, vcodec: 'avc1', acodec: 'none', filesize: 900 },
+    { width: 716, height: 1272, vcodec: 'avc1', acodec: 'none', filesize: 500 },
+    { vcodec: 'none', acodec: 'mp4a', filesize: 100, tbr: 128 },
+  ], 10);
+  assert.deepEqual(q, [{ id: '1080', label: '1080p', size: 1000 }, { id: '720', label: '720p', size: 600 }, { id: 'audio', label: 'Audio only', size: 100 }]);
+  assert.equal(qualitiesFrom([{ url: 'x' }], null)[0].id, 'best');
+  assert.ok(formatArgs('720').includes('res:720,vcodec:h264,acodec:aac'));
+});
+
+test('errors say what to do', () => {
+  assert.match(explain('ERROR: [Instagram] x: login required', 'instagram'), /profile page/);
+  assert.match(explain("ERROR: [youtube] Sign in to confirm you're not a bot", 'youtube'), /not a bot/);
+  assert.match(explain('', 'x'), /could not be downloaded/);
+});

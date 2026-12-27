@@ -1,0 +1,69 @@
+# Stash
+
+A private web app that runs on the owner's Mac. Paste a YouTube, Instagram or X link, and the video is saved into real folders on that computer. The app shows what is in those folders.
+
+Read `docs/DECISIONS.md` for how the project got here, what was ruled out and why. The design is in `design/`; look at `design/screens/*.png` before changing the interface.
+
+## Rules the owner has set
+
+- **Videos stay on the device.** Never upload them or add cloud storage. The app shows the videos in the Stash folder, with the same paths as on disk.
+- **Threads is on hold.** Pasting a Threads link shows "not supported yet". Do not build it until asked.
+- **Web app first.** A phone app comes later.
+- **Private use for now.** No sign-up or login. The owner will look at accounts for other people later.
+- **The name is "Stash" for now.**
+- New downloads go to the app's own subfolder by default. The owner can name the video before downloading, and later move it to any existing subfolder or a new one.
+- The home page has no folder cards. Folders are in the left panel, opened by the menu button.
+- "Recently saved" has three views: grid, names only, and details (file name, size, type, quality).
+- Each app keeps its own colour: YouTube red, Instagram purple to orange, X black. The paste bar changes to match the link.
+
+## Commands
+
+```bash
+brew install yt-dlp ffmpeg   # once
+npm install
+npm start            # builds, then serves http://localhost:4310
+npm run dev          # http://localhost:5180 with live reload, API on 4310
+npm test             # links, names, folder rules, qualities, error messages
+npm run typecheck
+```
+
+Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `shared/types.ts` | Link matching (`matchLink`), safe file names (`safeName`), the list of apps, shared types |
+| `server/config.ts` | Paths and settings from the environment |
+| `server/library.ts` | Scans, moves, renames and deletes the real files and folders |
+| `server/downloader.ts` | Previews, the download queue, yt-dlp arguments, readable errors |
+| `server/db.ts` | SQLite tables and profile settings |
+| `server/index.ts` | Fastify API and the local-only security checks |
+| `src/store.tsx` | Shared page state, refreshing and job polling |
+| `src/pages/`, `src/components/` | React screens |
+| `src/styles.css` | All styling. App colours are the `.app-youtube`, `.app-instagram`, `.app-x` classes |
+
+## How it works, and what must stay true
+
+- **The folder is the library.** Default: `~/Movies/Stash/<App>/<Subfolder>/<name>.mp4`. `scan()` runs on every library request and updates the database to match the files, never the other way round.
+- **SQLite holds only what a file cannot:** source link, note, watch position, length, jobs, settings. It is in the hidden `.stash` folder inside the library, with thumbnails and unfinished downloads.
+- **Notes follow files moved in Finder** by matching the inode and size. Missing files are marked, not deleted from the database.
+- **Never overwrite a video.** Use `freePath()`, which adds " (2)".
+- **Never build a path from user input directly.** Use `safeName()` and `folderPath()`, which refuse anything outside the Stash folder.
+- **yt-dlp runs through `spawn` without a shell**, with `--` before the link. Keep it that way.
+- **One download at a time**, into `.stash/tmp`, then moved into place when complete.
+- **The server listens on 127.0.0.1 only** and refuses other hosts, origins and cross-site requests, because it can delete files. Opening it to a phone or network needs a password and a deliberate decision.
+- **Quality means the shorter side**, so 1080p is right for upright videos too. H.264 is preferred because it plays everywhere.
+- Browser login (cookies) is off by default, is never used for YouTube, and is chosen in Profile.
+
+## Writing in the interface
+
+Plain words, sentence case, short sentences. Errors say what happened and what to do next. Do not add ALL-CAPS labels or decoration.
+
+## State of the project
+
+Working and tested with local test videos: preview, naming, quality, subfolders, progress, cancel, retry, library views, search, player with resume, notes, move, rename, delete, profile, phone-width layout.
+
+**Confirmed by the owner on 27 December 2026:** real YouTube, Instagram and X links download and save to the device. If one fails later, update yt-dlp first (`brew upgrade yt-dlp`), then run `yt-dlp -v "<link>"` in Terminal to see the full error.
+
+Not built: Threads, accounts, selecting several videos at once, phone app.
