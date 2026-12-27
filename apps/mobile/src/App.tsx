@@ -1,155 +1,226 @@
-import { APPS, matchLink } from '@stash/shared';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
+import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
+import { APPS, matchLink, type AppId } from '@stash/shared';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import Stash, { type SavedFile } from '../modules/stash-downloader/src';
-import { saveVideo, type Step } from './save';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Stash from '../modules/stash-downloader/src';
+import { formatSize, plural, useAbout, useLibrary, type Library, type Video } from './library';
+import { Menu } from './Menu';
+import { Profile } from './Profile';
+import { APP_LOOK, AppFill, Button, C, field, FONT, Icon, IconButton, LinkButton, T } from './ui';
+import { useView, VideoList, ViewSwitch } from './VideoList';
 
-const COLOURS: Record<string, string> = { YouTube: '#e0002d', Instagram: '#c4206e', X: '#0f1419' };
-const megabytes = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${Math.round(n / 1e6)} MB`);
+type Screen = { name: 'home' } | { name: 'app'; app: AppId; folder?: string } | { name: 'profile' } | { name: 'watch'; video: Video };
+const HOME: Screen = { name: 'home' };
 
 export function App() {
-  return <SafeAreaProvider><StatusBar style="dark" /><SafeAreaView style={s.page}><Main /></SafeAreaView></SafeAreaProvider>;
+  const [ready, failed] = useFonts({ BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold });
+  return <SafeAreaProvider>{ready || failed ? <Main /> : <View style={s.ground} />}</SafeAreaProvider>;
 }
 
 function Main() {
-  const [folder, setFolder] = useState<string | null | undefined>(undefined);
+  const [root, setRoot] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState('');
-  const [playing, setPlaying] = useState<SavedFile | null>(null);
-  useEffect(() => { Stash.getFolder().then(setFolder, () => setFolder(null)); }, []);
+  const [stack, setStack] = useState<Screen[]>([HOME]);
+  const [menu, setMenu] = useState(false);
+  const [query, setQuery] = useState<string | null>(null);
+  const [url, setUrl] = useState('');
+  const library = useLibrary(root);
+  const screen = stack[stack.length - 1];
+
+  useEffect(() => { Stash.getFolder().then(setRoot, () => setRoot(null)); }, []);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menu) setMenu(false);
+      else if (query !== null && screen.name !== 'watch') setQuery(null);
+      else if (stack.length > 1) setStack(stack.slice(0, -1));
+      else return false;
+      return true;
+    });
+    return () => sub.remove();
+  }, [menu, query, screen, stack]);
 
   const pick = async () => {
-    try { const name = await Stash.pickFolder(); if (name) { setFolder(name); setError(''); } } catch (e) { setError((e as Error).message); }
+    try {
+      const name = await Stash.pickFolder();
+      if (name) { setRoot(name); setError(''); await library.refresh(); }
+    } catch (e) { setError((e as Error).message); library.setMessage({ text: (e as Error).message, bad: true }); }
   };
 
-  if (folder === undefined) return <View style={s.centre}><ActivityIndicator color="#14171c" /></View>;
-  if (folder === null) return (
-    <View style={s.welcome}>
-      <Text style={s.brand}>Stash</Text>
-      <Text style={s.h1}>Where should Stash keep your videos?</Text>
-      <Text style={s.quiet}>Choose a folder on this phone. Stash makes its own folder inside it, with subfolders for YouTube, Instagram and X.</Text>
-      <Text style={s.quiet}>Android does not allow the main Download folder. Open Movies, or make a new folder, then tap "Use this folder".</Text>
-      <Button label="Choose a folder" onPress={pick} />
-      {!!error && <Text style={s.error}>{error}</Text>}
+  if (root === undefined) return <View style={[s.ground, s.centre]}><ActivityIndicator color={C.ink} /></View>;
+  if (root === null) return <Welcome error={error} onPick={pick} />;
+
+  const open = (next: Screen) => setStack([...stack, next]);
+  const back = () => setStack(stack.slice(0, -1));
+  const bar = {
+    query, setQuery, onMenu: () => setMenu(true), onProfile: () => open({ name: 'profile' }),
+    onHome: () => { setQuery(null); setStack([HOME]); },
+  };
+  const watch = (video: Video) => open({ name: 'watch', video });
+  return (
+    <View style={s.ground}>
+      <View style={s.ground} importantForAccessibility={menu ? 'no-hide-descendants' : 'auto'}>
+        <StatusBar style={screen.name === 'app' && !menu ? 'light' : 'dark'} />
+        {screen.name === 'home' && <Home library={library} bar={bar} url={url} setUrl={setUrl} onWatch={watch} />}
+        {screen.name === 'app' && <AppPage key={screen.app} library={library} bar={bar} app={screen.app} folder={screen.folder} onFolder={(folder) => setStack([...stack.slice(0, -1), { ...screen, folder }])} onWatch={watch} />}
+        {screen.name === 'profile' && <Profile library={library} root={root} onChangeRoot={pick} onBack={back} />}
+        {screen.name === 'watch' && <Watch video={screen.video} onBack={back} />}
+      </View>
+      {menu && <Menu library={library} onClose={() => setMenu(false)} onOpen={(app, folder) => { setMenu(false); setQuery(null); setStack([HOME, { name: 'app', app, folder }]); }} />}
     </View>
   );
-  if (playing) return <Player file={playing} onBack={() => setPlaying(null)} />;
-  return <Home folder={folder} onChange={pick} onPlay={setPlaying} />;
 }
 
-function Home({ folder, onChange, onPlay }: { folder: string; onChange: () => void; onPlay: (f: SavedFile) => void }) {
-  const [url, setUrl] = useState('');
-  const [step, setStep] = useState<Step | null>(null);
-  const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
-  const [files, setFiles] = useState<SavedFile[]>([]);
+function Welcome({ error, onPick }: { error: string; onPick: () => void }) {
+  return (
+    <View style={[s.ground, s.welcome]}>
+      <StatusBar style="dark" />
+      <T kind="brand">Stash</T>
+      <T kind="title">Where should Stash keep your videos?</T>
+      <T kind="quiet">Choose a folder on this phone. Stash makes its own folder inside it, with subfolders for YouTube, Instagram and X.</T>
+      <T kind="quiet">Android does not allow the main Download folder. Open Movies, or make a new folder, then choose it.</T>
+      <Button label="Choose a folder" onPress={onPick} />
+      {!!error && <T kind="error">{error}</T>}
+    </View>
+  );
+}
+
+interface Bar { query: string | null; setQuery: (q: string | null) => void; onMenu: () => void; onProfile: () => void; onHome: () => void }
+
+function TopBar({ query, setQuery, onMenu, onProfile, onHome, light = false }: Bar & { light?: boolean }) {
+  const { top } = useSafeAreaInsets();
+  const colour = light ? '#fff' : C.ink;
+  return (
+    <View style={[s.top, { paddingTop: top + 10 }, !light && { backgroundColor: C.card }]}>
+      <View style={s.topRow}>
+        <IconButton name="menu" label="Open the folder menu" colour={colour} onPress={onMenu} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Stash, home" onPress={onHome} style={{ flex: 1 }}><T kind="brand" style={{ color: colour }}>Stash</T></Pressable>
+        <IconButton name={query === null ? 'search' : 'close'} label={query === null ? 'Search your videos' : 'Close search'} colour={colour} onPress={() => setQuery(query === null ? '' : null)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={onProfile} style={[s.avatar, { backgroundColor: colour }]}><Icon name="person" size={22} colour={light ? C.ink : '#fff'} /></Pressable>
+      </View>
+      {query !== null && <TextInput autoFocus style={[field, s.search, light && { backgroundColor: '#fff' }]} accessibilityLabel="Search" placeholder="Search your videos" placeholderTextColor="#5d6776" returnKeyType="search" value={query} onChangeText={setQuery} />}
+    </View>
+  );
+}
+
+const matches = (v: Video, query: string | null) => { const q = query?.trim().toLowerCase(); return !q || `${v.title} ${v.folder}`.toLowerCase().includes(q); };
+
+function Home({ library, bar, url, setUrl, onWatch }: { library: Library; bar: Bar; url: string; setUrl: (u: string) => void; onWatch: (v: Video) => void }) {
+  const [view, setView] = useView();
+  const { step, message, setMessage, videos } = library;
   const link = matchLink(url);
-  const app = APPS.find((a) => a.id === link.app)?.name;
-  const colour = app ? COLOURS[app] : '#14171c';
-
-  const refresh = useCallback(() => Stash.list().then(setFiles, (e: Error) => setMessage({ text: e.message, bad: true })), []);
-  useEffect(() => {
-    void refresh();
-    // Files may have been changed in another app.
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void refresh(); });
-    return () => sub.remove();
-  }, [refresh, folder]);
-
+  const app = link.app === 'threads' ? null : link.app;
+  const label = link.app === 'threads' ? 'Threads' : APPS.find((a) => a.id === app)?.name ?? 'Link';
+  const searching = !!bar.query?.trim();
   const save = async () => {
     if (!link.ok) return setMessage({ text: link.reason, bad: true });
-    setMessage(null);
-    try {
-      await saveVideo(link, setStep);
-      setUrl('');
-      setMessage({ text: 'Saved. It is in the list below.', bad: false });
-      await refresh();
-    } catch (e) { setMessage({ text: (e as Error).message, bad: true }); }
-    setStep(null);
+    if (await library.save(link)) setUrl('');
   };
 
   return (
-    <FlatList
-      contentContainerStyle={s.list} data={files} keyExtractor={(f) => f.uri} keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={
-        <View style={s.header}>
-          <Text style={s.brand}>Stash</Text>
-          <Text style={s.h2}>Paste a link. Keep the video.</Text>
-          <TextInput style={[s.input, { borderColor: app ? colour : '#9aa6b5' }]} accessibilityLabel="Video link" placeholder="Paste a YouTube, Instagram or X link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} editable={!step} onChangeText={(t) => { setUrl(t); setMessage(null); }} />
-          {step
-            ? <View style={s.card}>
-                <Text style={s.bold}>{step.text}{step.percent === null ? '' : `, ${step.percent}%`}</Text>
-                <View style={s.track}><View style={[s.fill, { width: `${step.percent ?? 0}%`, backgroundColor: colour }]} /></View>
-                <Text style={s.quiet}>Keep Stash open until it finishes.</Text>
-                <Pressable accessibilityRole="button" style={s.link} onPress={() => Stash.cancel()}><Text style={s.linkText}>Cancel</Text></Pressable>
+    <View style={s.ground}>
+      <TopBar {...bar} />
+      <VideoList
+        videos={videos.filter((v) => matches(v, bar.query))} view={view} showFolder ground={C.ground} onOpen={onWatch}
+        empty={searching ? 'No saved video matches that. Try a shorter word.' : 'Nothing here yet. Paste a link above to save your first video.'}
+        header={
+          <View style={s.header}>
+            {!searching && <>
+              <T kind="heading">Paste a link. Keep the video.</T>
+              <View style={[s.paste, { borderColor: app ? APP_LOOK[app].line : '#9aa6b5' }]}>
+                {app ? <AppFill app={app} style={s.pasteApp}><T kind="bold" style={{ color: '#fff' }}>{label}</T></AppFill> : <View style={[s.pasteApp, { backgroundColor: C.line }]}><T kind="bold">{label}</T></View>}
+                <TextInput style={s.pasteInput} accessibilityLabel="Video link" placeholder="Paste a link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} editable={!step} onChangeText={(t) => { if (t === url) return; setUrl(t); if (t) setMessage(null); }} />
               </View>
-            : <Button label={app ? `Save from ${app}` : 'Save video'} colour={colour} onPress={save} />}
-          {message && <Text style={message.bad ? s.error : s.bold} accessibilityLiveRegion="polite">{message.text}</Text>}
-          <View style={s.row}>
-            <Text style={[s.quiet, s.grow]}>Saving in {folder.toLowerCase() === 'stash' ? folder : `${folder} / Stash`}</Text>
-            <Pressable accessibilityRole="button" disabled={!!step} style={s.link} onPress={onChange}><Text style={s.linkText}>Change</Text></Pressable>
+              {step
+                ? <View style={s.progress}>
+                    <T kind="bold">{step.text}{step.percent === null ? '' : `, ${step.percent}%`}</T>
+                    <View style={s.track}>{app && <AppFill app={app} style={{ height: 8, width: `${step.percent ?? 0}%` }} />}</View>
+                    <T kind="quiet">Keep Stash open until it finishes.</T>
+                    <LinkButton label="Cancel" onPress={() => Stash.cancel()} />
+                  </View>
+                : <Button label="Save video" app={app ?? undefined} onPress={save} />}
+              {message && <T kind={message.bad ? 'error' : 'semi'} accessibilityLiveRegion="polite">{message.text}</T>}
+            </>}
+            <View style={s.sectionHead}><T kind="heading" style={{ flex: 1 }}>{searching ? 'Search results' : 'Recently saved'}</T><ViewSwitch view={view} onChange={setView} /></View>
           </View>
-          <Text style={s.h2}>Recently saved</Text>
-        </View>
-      }
-      ListEmptyComponent={<Text style={s.quiet}>Nothing here yet.</Text>}
-      renderItem={({ item }) => (
-        <Pressable accessibilityRole="button" style={s.item} onPress={() => onPlay(item)}>
-          <View style={[s.dot, { backgroundColor: COLOURS[item.app] ?? '#4c5665' }]} />
-          <View style={s.grow}><Text style={s.bold}>{item.name}</Text><Text style={s.quiet}>{item.app}, {item.folder}. {megabytes(item.size)}</Text></View>
-        </Pressable>
-      )}
-    />
-  );
-}
-
-function Player({ file, onBack }: { file: SavedFile; onBack: () => void }) {
-  const player = useVideoPlayer({ uri: file.uri }, (p) => p.play());
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { onBack(); return true; });
-    const status = player.addListener('statusChange', ({ status: now }) => setFailed(now === 'error'));
-    return () => { back.remove(); status.remove(); };
-  }, [onBack, player]);
-  return (
-    <View style={s.player}>
-      <Button label="Back" onPress={onBack} />
-      <VideoView style={s.video} player={player} nativeControls contentFit="contain" />
-      {failed && <Text style={s.error}>This phone cannot play the file. Try another player app.</Text>}
-      <Text style={s.h2}>{file.name}</Text>
-      <Text style={s.quiet}>{file.app}, {file.folder}. {megabytes(file.size)}</Text>
+        }
+      />
     </View>
   );
 }
 
-function Button({ label, onPress, colour = '#14171c' }: { label: string; onPress: () => void; colour?: string }) {
-  return <Pressable accessibilityRole="button" style={({ pressed }) => [s.button, { backgroundColor: colour, opacity: pressed ? 0.8 : 1 }]} onPress={onPress}><Text style={s.buttonText}>{label}</Text></Pressable>;
+function AppPage({ library, bar, app, folder, onFolder, onWatch }: { library: Library; bar: Bar; app: AppId; folder?: string; onFolder: (f?: string) => void; onWatch: (v: Video) => void }) {
+  const [view, setView] = useView();
+  const info = library.apps.find((a) => a.id === app)!;
+  const mine = library.videos.filter((v) => v.id === app);
+  const shown = mine.filter((v) => (!folder || v.folder === folder) && matches(v, bar.query));
+  return (
+    <View style={{ flex: 1, backgroundColor: C.card }}>
+      <AppFill app={app}>
+        <TopBar {...bar} light />
+        <View style={s.appTitle}><T style={s.appName}>{info.name}</T><T kind="semi" style={{ color: '#fff' }}>{plural(mine.length, 'video')}</T></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
+          {[undefined, ...info.folders].map((f) => (
+            <Pressable key={f ?? ''} accessibilityRole="button" accessibilityState={{ selected: f === folder }} onPress={() => onFolder(f)} style={[s.tab, { backgroundColor: f === folder ? '#fff' : APP_LOOK[app].deep }]}><T kind="bold" style={{ color: f === folder ? C.ink : '#fff' }}>{f ?? 'All'}</T></Pressable>
+          ))}
+        </ScrollView>
+      </AppFill>
+      <VideoList
+        videos={shown} view={view} showFolder={false} tall={app === 'instagram'} ground={C.card} onOpen={onWatch}
+        empty={bar.query?.trim() ? 'No video here matches that search.' : 'No videos here yet.'}
+        header={<View style={[s.header, s.sectionHead]}><T kind="heading" style={{ flex: 1 }}>{folder ?? 'All videos'}</T><ViewSwitch view={view} onChange={setView} ground={C.ground} /></View>}
+      />
+    </View>
+  );
+}
+
+function Watch({ video, onBack }: { video: Video; onBack: () => void }) {
+  const { top, bottom } = useSafeAreaInsets();
+  const player = useVideoPlayer({ uri: video.uri }, (p) => p.play());
+  const info = useAbout(video);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status }) => setFailed(status === 'error'));
+    return () => sub.remove();
+  }, [player]);
+  return (
+    <ScrollView style={s.ground} contentContainerStyle={{ paddingBottom: 28 + bottom }}>
+      <View style={[s.top, s.topRow, { paddingTop: top + 10, backgroundColor: C.card }]}><IconButton name="back" label="Back" onPress={onBack} /><T kind="heading" numberOfLines={1} style={{ flex: 1 }}>{video.folder}</T></View>
+      <View style={s.header}>
+        <VideoView style={s.video} player={player} nativeControls contentFit="contain" />
+        {failed && <T kind="error">This phone cannot play the file. Try another player app.</T>}
+        <T kind="title">{video.title}</T>
+        <T kind="quiet">In {video.app}, {video.folder}. {[formatSize(video.size), video.type, info?.lines ? `${info.lines}p` : ''].filter(Boolean).join(', ')}.</T>
+      </View>
+    </ScrollView>
+  );
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#e6ebf1' },
-  centre: { flex: 1, justifyContent: 'center' },
-  welcome: { flex: 1, justifyContent: 'center', padding: 24, gap: 18 },
-  list: { padding: 18, gap: 10 },
-  header: { gap: 14, marginBottom: 4 },
-  player: { flex: 1, padding: 18, gap: 14 },
-  brand: { fontSize: 28, fontWeight: '800', color: '#14171c' },
-  h1: { fontSize: 26, fontWeight: '700', color: '#14171c' },
-  h2: { fontSize: 20, fontWeight: '700', color: '#14171c' },
-  bold: { fontSize: 16, fontWeight: '700', color: '#14171c' },
-  quiet: { fontSize: 15, lineHeight: 21, color: '#4c5665' },
-  error: { fontSize: 15, fontWeight: '600', color: '#b00020' },
-  input: { minHeight: 56, paddingHorizontal: 16, borderWidth: 3, borderRadius: 14, backgroundColor: '#fff', fontSize: 16, color: '#14171c' },
-  button: { minHeight: 54, paddingHorizontal: 20, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  card: { padding: 16, gap: 10, borderRadius: 14, backgroundColor: '#fff' },
-  track: { height: 8, borderRadius: 4, backgroundColor: '#d5dce5', overflow: 'hidden' },
-  fill: { height: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  grow: { flex: 1 },
-  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
-  linkText: { fontSize: 16, fontWeight: '700', textDecorationLine: 'underline', color: '#14171c' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, backgroundColor: '#fff' },
-  dot: { width: 16, height: 16, borderRadius: 5 },
-  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: '#14171c' },
+  ground: { flex: 1, backgroundColor: C.ground },
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  welcome: { justifyContent: 'center', padding: 24, gap: 18 },
+  top: { paddingHorizontal: 12, paddingBottom: 10, gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  search: { borderWidth: 0, borderRadius: 25, backgroundColor: C.ground, paddingHorizontal: 18 },
+  header: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 14, gap: 12 },
+  paste: { flexDirection: 'row', borderWidth: 3, borderRadius: 16, backgroundColor: C.card, overflow: 'hidden' },
+  pasteApp: { minWidth: 72, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  pasteInput: { flex: 1, minHeight: 52, paddingHorizontal: 12, fontFamily: FONT.text, fontSize: 16, color: C.ink },
+  progress: { padding: 16, gap: 8, borderRadius: 14, backgroundColor: C.card },
+  track: { height: 8, borderRadius: 4, backgroundColor: C.line, overflow: 'hidden' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  appTitle: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 14 },
+  appName: { fontFamily: FONT.brand, fontSize: 34, lineHeight: 40, color: '#fff' },
+  tabs: { gap: 8, paddingHorizontal: 20, paddingBottom: 18 },
+  tab: { minHeight: 46, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 12, borderTopLeftRadius: 4 },
+  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: C.ink },
 });

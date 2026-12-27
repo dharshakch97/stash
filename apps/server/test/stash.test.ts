@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { explain, formatArgs, matchLink, safeName } from '@stash/shared';
+import { cleanTitle, explain, formatArgs, matchLink, safeName } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
@@ -36,6 +36,13 @@ test('names are made safe in any language', () => {
   assert.equal(safeName('టమాటా రైస్ 🍅'), 'టమాటా రైస్ 🍅');
   assert.ok(Buffer.byteLength(safeName('అ'.repeat(300))) <= 200);
   assert.equal(safeName('///', 'Untitled'), 'Untitled');
+});
+
+test('links at the end of X titles are left out', () => {
+  assert.equal(cleanTitle('Someone - A nice clip https://t.co/AbC123'), 'Someone - A nice clip');
+  assert.equal(cleanTitle('🦇 - https://t.co/FIC7a6zhza'), '🦇');
+  assert.equal(cleanTitle('https://t.co/AbC123'), 'https://t.co/AbC123');
+  assert.equal(cleanTitle('How https://t.co/x works'), 'How https://t.co/x works');
 });
 
 test('folders cannot point outside Stash', () => {

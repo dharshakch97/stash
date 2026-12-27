@@ -1,4 +1,4 @@
-import { APPS, explain, formatArgs, safeName, type AppId } from '@stash/shared';
+import { APPS, cleanTitle, explain, formatArgs, safeName, type AppId } from '@stash/shared';
 import Stash from '../modules/stash-downloader/src';
 
 const LOGIN_HELP = 'This post needs a login, which this version cannot use yet.';
@@ -40,7 +40,7 @@ export async function saveVideo(link: { app: AppId; url: string; folder: string 
     const file = find('FILE');
     if (!file) throw new Error('The video could not be downloaded.');
     onStep({ text: 'Putting it in your folder', percent: 100 });
-    return await Stash.keep(file, APPS.find((a) => a.id === link.app)!.name, link.folder, safeName(find('NAME') ?? '', 'Untitled video'));
+    return await Stash.keep(file, APPS.find((a) => a.id === link.app)!.name, link.folder, safeName(cleanTitle(find('NAME') ?? ''), 'Untitled video'));
   } finally {
     watch.remove();
     await Stash.clearTemp().catch(() => {});

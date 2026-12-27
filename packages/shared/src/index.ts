@@ -25,6 +25,11 @@ export function safeName(raw: string, fallback = ''): string {
   return name || fallback;
 }
 
+/** Posts on X end with a link to themselves, which is no use in a file name. */
+export function cleanTitle(raw: string): string {
+  return raw.replace(/(\s*https?:\/\/t\.co\/\w+)+\s*$/i, '').replace(/\s+-\s*$/, '').trim() || raw;
+}
+
 export type LinkMatch =
   | { ok: true; app: AppId; url: string; folder: string }
   | { ok: false; app: AppId | 'threads' | null; reason: string };

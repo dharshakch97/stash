@@ -33,13 +33,13 @@ Without Node, use `docker compose up --build`. Open http://localhost:4310. It us
 
 Two things work only with `npm start`: "Show in Finder", and using your browser login for posts that need one. If downloads start failing, run `npm run docker:update`.
 
-## Android app (test version)
+## Android app
 
 On an Android phone, version 7 or newer, open this link, then open the downloaded file to install it:
 
 https://github.com/dharshakch97/stash/releases/latest/download/stash.apk
 
-It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, saves pasted links there and plays them. Keep the app open while it saves.
+It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, then works like the web app: paste a link, and find your videos by folder or search. Keep the app open while it saves.
 
 To publish a new version, open **Actions > Android APK > Run workflow** on GitHub. The link above always gives the newest one.
 
@@ -68,9 +68,73 @@ A hidden `.stash` folder inside it holds notes, source links, watch positions an
 
 Save videos for your own viewing. They belong to the people who made them.
 
-## Not included yet
+## Releases and changes
 
-Threads, the full phone app, sign-up, and selecting several videos at once.
+Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
+
+### Android 0.2.2, 27 December 2026
+
+New:
+
+- A top bar with the folder menu, search and profile
+- A folder menu with every subfolder, how many videos each has, and "New subfolder"
+- A page for each app in its own colours, with a tab for each subfolder
+- Search by video name or folder
+- A profile with your name, videos and storage for each app, and where videos are kept
+- "Recently saved" as pictures, names only, or details
+- A new app icon: three video cards, also used in the web app's browser tab
+
+Fixed:
+
+- Names of new videos from X no longer end in "https t.co ..." (web app too)
+- The "Saved" message still shows after you visit another screen while a video saves
+
+### Android 0.1.1, 27 December 2026
+
+New:
+
+- The first Android app: choose a folder, save from YouTube, Instagram and X, and play the video
+- Android 7 and newer, on 64-bit and 32-bit phones
+- yt-dlp updates itself once a day
+- The APK is built, signed and published by GitHub Actions
+
+Fixed before release:
+
+- On Android 7, the folder picker did not show the phone's own storage
+
+### Web app, 27 December 2026
+
+New:
+
+- One repository for the web app, server and Android app
+- Docker, with `npm run docker`
+
+Fixed:
+
+- In Docker, a video moved in Finder lost its note
+
+### Web app, 26 December 2026
+
+- The first version: save by link, choose the name, quality and subfolder, watch, take notes, move, rename, delete, search and profile
+
+## Coming next
+
+For the Android app, in this order:
+
+1. Choose the name, quality and subfolder before saving
+2. Move, rename and delete videos, and write notes
+3. Keep saving when the app is in the background
+4. Continue a video where you stopped
+
+Later, for both: selecting several videos at once.
+
+On hold: Threads, which has no dependable downloader yet, and sign-up for other people.
+
+Known limits:
+
+- Sites change often. If saving fails, update yt-dlp (`brew upgrade yt-dlp`). The Android app does this by itself.
+- X sometimes refuses downloads for a while. Try again later.
+- iPhones cannot install the app.
 
 ## How the code is arranged
 

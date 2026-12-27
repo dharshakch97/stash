@@ -59,7 +59,8 @@ jobs:
             const fs = require("node:fs");
             const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
             app.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER) + 1;
-            app.expo.version = `0.1.${process.env.GITHUB_RUN_NUMBER}`;
+            // 0.2.0 in app.json becomes 0.2.<run number>
+            app.expo.version = app.expo.version.replace(/\d+$/, process.env.GITHUB_RUN_NUMBER);
             fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `name=${app.expo.version}\n`);
           '

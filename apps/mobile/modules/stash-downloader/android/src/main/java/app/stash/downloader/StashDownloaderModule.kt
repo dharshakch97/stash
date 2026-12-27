@@ -3,6 +3,8 @@ package app.stash.downloader
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -15,9 +17,12 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
+import java.security.MessageDigest
 
 private const val PICK_FOLDER = 4310
 private const val PROCESS = "stash"
@@ -31,6 +36,7 @@ class StashDownloaderModule : Module() {
   private val prefs get() = context.getSharedPreferences("stash", Context.MODE_PRIVATE)
   private val temp get() = File(context.cacheDir, "downloads")
   private var picking: Promise? = null
+  private val reading = Semaphore(2)
 
   override fun definition() = ModuleDefinition {
     Name("StashDownloader")
@@ -97,6 +103,13 @@ class StashDownloaderModule : Module() {
       withContext(Dispatchers.IO) { keep(File(file), app, folder, name) }
     }
     AsyncFunction("list") Coroutine { -> withContext(Dispatchers.IO) { list() } }
+    AsyncFunction("createFolder") Coroutine { app: String, name: String -> withContext(Dispatchers.IO) { createFolder(app, name) } }
+    AsyncFunction("about") Coroutine { uri: String, version: String -> withContext(Dispatchers.IO) { reading.withPermit { about(uri, version) } } }
+
+    // ---------- small settings: name, username, chosen view ----------
+    Function("getSetting") { key: String -> prefs.getString("setting.$key", "") }
+    Function("setSetting") { key: String, value: String -> prefs.edit().putString("setting.$key", value).apply() }
+    Function("joined") { context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime.toDouble() }
   }
 
   @Synchronized
@@ -184,17 +197,54 @@ class StashDownloaderModule : Module() {
     return doc.toString()
   }
 
-  private fun list(): List<Map<String, Any>> {
-    val root = stash(false) ?: return emptyList()
-    val out = mutableListOf<Map<String, Any>>()
-    for (app in children(root)) if (app.isFolder && !app.name.startsWith(".")) {
-      for (folder in children(app.uri)) if (folder.isFolder) {
+  private fun list(): Map<String, Any> {
+    val folders = mutableListOf<Map<String, String>>()
+    val files = mutableListOf<Map<String, Any>>()
+    val root = stash(false)
+    if (root != null) for (app in children(root)) if (app.isFolder && !app.name.startsWith(".")) {
+      for (folder in children(app.uri)) if (folder.isFolder && !folder.name.startsWith(".")) {
+        folders += mapOf("app" to app.name, "name" to folder.name)
         for (f in children(folder.uri)) if (!f.isFolder && f.name.substringAfterLast('.', "").lowercase() in TYPES) {
-          out += mapOf("uri" to f.uri.toString(), "name" to f.name, "app" to app.name, "folder" to folder.name, "size" to f.size.toDouble(), "savedAt" to f.time.toDouble())
+          files += mapOf("uri" to f.uri.toString(), "name" to f.name, "app" to app.name, "folder" to folder.name, "size" to f.size.toDouble(), "savedAt" to f.time.toDouble())
         }
       }
     }
-    return out.sortedByDescending { it["savedAt"] as Double }
+    return mapOf("folders" to folders, "files" to files.sortedByDescending { it["savedAt"] as Double })
+  }
+
+  private fun createFolder(app: String, name: String) {
+    val parent = childOrNew(stash(true)!!, app)
+    if (child(parent, name) != null) throw StashError("$app already has a subfolder called $name.")
+    childOrNew(parent, name)
+  }
+
+  /** Length, quality and a picture. Read once per file, then kept in the cache. */
+  private fun about(uri: String, version: String): Map<String, Any?> {
+    val key = MessageDigest.getInstance("SHA-1").digest("$uri $version".toByteArray()).joinToString("") { "%02x".format(it) }
+    val dir = File(context.cacheDir, "pictures").apply { mkdirs() }
+    val picture = File(dir, "$key.jpg")
+    val facts = File(dir, "$key.txt")
+    if (!facts.exists()) {
+      var seconds = 0.0
+      var lines = 0
+      val reader = MediaMetadataRetriever()
+      try {
+        reader.setDataSource(context, Uri.parse(uri))
+        fun number(what: Int) = reader.extractMetadata(what)?.toDoubleOrNull() ?: 0.0
+        seconds = number(MediaMetadataRetriever.METADATA_KEY_DURATION) / 1000
+        lines = minOf(number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH), number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)).toInt()
+        reader.getFrameAtTime((minOf(5.0, seconds * 0.2) * 1_000_000).toLong())?.let { frame ->
+          val scale = minOf(1f, 480f / minOf(frame.width, frame.height))
+          val small = Bitmap.createScaledBitmap(frame, maxOf(1, (frame.width * scale).toInt()), maxOf(1, (frame.height * scale).toInt()), true)
+          picture.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        }
+      } catch (_: Exception) { /* unreadable: show it without these details */ } finally {
+        try { reader.release() } catch (_: Exception) { }
+      }
+      facts.writeText("$seconds $lines")
+    }
+    val (seconds, lines) = facts.readText().split(" ")
+    return mapOf("duration" to seconds.toDouble(), "lines" to lines.toInt(), "picture" to if (picture.exists()) Uri.fromFile(picture).toString() else null)
   }
 }
 

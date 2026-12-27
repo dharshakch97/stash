@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { explain, formatArgs, matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '@stash/shared';
+import { cleanTitle, explain, formatArgs, matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '@stash/shared';
 import { IN_DOCKER, TEMP, YTDLP } from './config.ts';
 import { db, getSettings } from './db.ts';
 import { addSaved, folderPath, freePath, UserError } from './library.ts';
@@ -83,7 +83,7 @@ export async function preview(raw: string): Promise<Preview> {
   const saved = db.prepare('SELECT id, path FROM videos WHERE source_url = ? AND missing = 0').get(link.url) as { id: number; path: string } | undefined;
   const p = {
     id: crypto.randomUUID(), url: link.url, app: link.app,
-    title: safeName(String(item.title ?? info.title ?? ''), 'Untitled video'),
+    title: safeName(cleanTitle(String(item.title ?? info.title ?? '')), 'Untitled video'),
     duration: Number(item.duration) || null,
     thumbUrl: typeof item.thumbnail === 'string' ? item.thumbnail : null,
     hasThumbnail: typeof item.thumbnail === 'string',

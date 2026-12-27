@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Stash from '../modules/stash-downloader/src';
+import { about, formatSize, plural, type Library } from './library';
+import { AppFill, Button, C, Dot, field, Icon, IconButton, LinkButton, T } from './ui';
+
+export function Profile({ library, root, onChangeRoot, onBack }: { library: Library; root: string; onChangeRoot: () => void; onBack: () => void }) {
+  const { top, bottom } = useSafeAreaInsets();
+  const [name, setName] = useState(() => Stash.getSetting('name'));
+  const [username, setUsername] = useState(() => Stash.getSetting('username'));
+  const [draft, setDraft] = useState<{ name: string; username: string } | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const { videos, apps, step } = library;
+
+  useEffect(() => {
+    let stale = false;
+    Promise.all(videos.map((v) => about(v).then((i) => i.duration, () => 0))).then((all) => { if (!stale) setSeconds(all.reduce((a, b) => a + b, 0)); });
+    return () => { stale = true; };
+  }, [videos]);
+
+  const stats = apps.map((a) => { const mine = videos.filter((v) => v.id === a.id); return { ...a, count: mine.length, size: mine.reduce((n, v) => n + v.size, 0) }; });
+  const total = stats.reduce((n, a) => n + a.size, 0);
+  const own = apps.reduce((n, a) => n + a.folders.length - a.defaults.length, 0);
+  const watch = seconds >= 5400 ? `about ${Math.round(seconds / 3600)} hours` : plural(Math.max(1, Math.round(seconds / 60)), 'minute');
+  const save = () => {
+    const next = { name: draft!.name.trim(), username: draft!.username.trim().replace(/^@/, '') };
+    Stash.setSetting('name', next.name); Stash.setSetting('username', next.username);
+    setName(next.name); setUsername(next.username); setDraft(null);
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.ground }}>
+      <View style={[s.bar, { paddingTop: top + 10 }]}><IconButton name="back" label="Back" onPress={onBack} /><T kind="heading">Profile</T></View>
+      <ScrollView contentContainerStyle={[s.page, { paddingBottom: 32 + bottom }]} keyboardShouldPersistTaps="handled">
+        <View style={s.who}>
+          <View style={s.face}><Icon name="person" size={46} colour="#fff" /></View>
+          <View style={{ flex: 1 }}><T kind="title">{name || 'Add your name'}</T>{!!username && <T kind="quiet">@{username}</T>}<T kind="quiet">Joined {new Date(Stash.joined()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</T></View>
+        </View>
+        {draft
+          ? <View style={s.form}>
+              <T kind="semi">Name</T><TextInput autoFocus style={field} accessibilityLabel="Name" value={draft.name} onChangeText={(t) => setDraft({ ...draft, name: t })} />
+              <T kind="semi">Username</T><TextInput style={field} accessibilityLabel="Username" autoCapitalize="none" value={draft.username} onChangeText={(t) => setDraft({ ...draft, username: t })} />
+              <Button label="Save changes" onPress={save} /><LinkButton label="Cancel" onPress={() => setDraft(null)} />
+            </View>
+          : <Button label="Edit profile" onPress={() => setDraft({ name, username })} />}
+        <View style={s.section}>
+          <T kind="heading">Your library</T>
+          <T style={s.summary}>You have saved <T kind="bold" style={s.summary}>{plural(videos.length, 'video')}</T>{seconds > 0 && <>, <T kind="bold" style={s.summary}>{watch}</T> to watch</>}. They use <T kind="bold" style={s.summary}>{formatSize(total)}</T>, and you made <T kind="bold" style={s.summary}>{plural(own, 'subfolder')}</T> of your own.</T>
+          {total > 0 && <View style={s.usage} accessible accessibilityLabel={stats.map((a) => `${a.name} ${formatSize(a.size)}`).join(', ')}>{stats.filter((a) => a.size).map((a) => <AppFill key={a.id} app={a.id} style={{ flexGrow: a.size / total, flexBasis: 0, minWidth: 6 }} />)}</View>}
+          <View style={s.table}>{stats.map((a) => <View key={a.id} style={s.line}><Dot app={a.id} size={16} /><T kind="bold" style={{ flex: 1 }}>{a.name}</T><T>{plural(a.count, 'video')}</T><T style={s.size}>{formatSize(a.size)}</T></View>)}</View>
+        </View>
+        <View style={s.section}>
+          <T kind="heading">Where videos are kept</T>
+          <View style={s.line}><T style={{ flex: 1 }}>{root.toLowerCase() === 'stash' ? root : `${root} / Stash`}, on this phone</T><LinkButton label="Change" disabled={!!step} onPress={onChangeRoot} /></View>
+          <T kind="quiet">Changing this does not move the videos you already have.</T>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: C.card },
+  page: { padding: 18, paddingTop: 24, gap: 26 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  face: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink },
+  form: { gap: 10 },
+  section: { gap: 14 },
+  summary: { fontSize: 18, lineHeight: 26 },
+  usage: { height: 30, flexDirection: 'row', gap: 3, borderRadius: 10, overflow: 'hidden' },
+  table: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: 14, backgroundColor: C.card },
+  line: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  size: { width: 72, textAlign: 'right' },
+});

@@ -2,6 +2,9 @@ import { NativeModule, requireNativeModule } from 'expo';
 
 export interface SavedFile { uri: string; name: string; app: string; folder: string; size: number; savedAt: number }
 
+export interface Listing { folders: { app: string; name: string }[]; files: SavedFile[] }
+export interface About { duration: number; lines: number; picture: string | null }
+
 declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string }) => void }> {
   /** The name of the chosen folder, or null when none is chosen or it can no longer be used. */
   getFolder(): Promise<string | null>;
@@ -16,7 +19,14 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   clearTemp(): Promise<void>;
   /** Copies a finished download into Stash/<app>/<folder>/ and removes the temporary file. Never overwrites. */
   keep(file: string, app: string, folder: string, name: string): Promise<string>;
-  list(): Promise<SavedFile[]>;
+  list(): Promise<Listing>;
+  createFolder(app: string, name: string): Promise<void>;
+  /** `version` changes when the file does, so an old picture is not shown. */
+  about(uri: string, version: string): Promise<About>;
+  getSetting(key: string): string;
+  setSetting(key: string, value: string): void;
+  /** When the app was first installed, in milliseconds. */
+  joined(): number;
 }
 
 export default requireNativeModule<StashDownloader>('StashDownloader');
