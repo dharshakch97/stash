@@ -1,0 +1,39 @@
+# Opens pull requests for library updates once a month. Nothing changes until one is merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      web-and-server: { patterns: ['*'] }
+
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule: { interval: monthly }
+    groups:
+      android: { patterns: ['*'] }
+    ignore:
+      # Expo decides these versions together. Update them with "npx expo install --fix".
+      - dependency-name: expo
+      - dependency-name: 'expo-*'
+      - dependency-name: react
+      - dependency-name: 'react-native*'
+      - dependency-name: '@types/react'
+      - dependency-name: typescript
+
+  # yt-dlp and ffmpeg for Android
+  - package-ecosystem: gradle
+    directory: /apps/mobile/modules/stash-downloader/android
+    schedule: { interval: monthly }
+    groups:
+      downloader: { patterns: ['*'] }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

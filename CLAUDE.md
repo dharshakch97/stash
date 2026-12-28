@@ -39,6 +39,11 @@ Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
 - GitHub rules protect `main` and `release/**`: a pull request, a passing `checks` job, no force push, no deletion.
 - Merging publishes an APK to phones, so leave merging to the owner. The pull request's title becomes the release note, so write it for someone using the app.
 
+## Upkeep
+
+- Bugs and ideas are in GitHub Issues. Put "Closes #<number>" in the pull request that finishes one. The repository is public, so keep private details out of them.
+- Dependabot opens library updates monthly. Expo, React and React Native are left out: update them together with `npx expo install --fix` in `apps/mobile`. The checks do not build the APK, so build it before merging an Android library update.
+
 ## Where things are
 
 | Path | What it does |
