@@ -2,9 +2,9 @@ import { APPS, type AppId } from '@stash/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import Stash, { type About, type SavedFile } from '../modules/stash-downloader/src';
-import { saveVideo, type Step } from './save';
+import { saveVideo, type Choice, type Link, type Step } from './save';
 
-export interface Video extends SavedFile { id: AppId; title: string; type: string }
+export interface Video extends SavedFile { id: AppId; title: string; type: string; isAudio: boolean }
 export interface AppFolders { id: AppId; name: string; defaults: string[]; folders: string[] }
 
 export type Library = ReturnType<typeof useLibrary>;
@@ -22,7 +22,8 @@ export function useLibrary(root: string | null | undefined) {
       setVideos(files.flatMap((f) => {
         const app = APPS.find((a) => a.name.toLowerCase() === f.app.toLowerCase());
         const dot = f.name.lastIndexOf('.');
-        return app ? [{ ...f, id: app.id, title: f.name.slice(0, dot), type: f.name.slice(dot + 1).toUpperCase() }] : [];
+        const type = f.name.slice(dot + 1).toUpperCase();
+        return app ? [{ ...f, id: app.id, title: f.name.slice(0, dot), type, isAudio: type === 'MP3' || type === 'M4A' }] : [];
       }));
       setApps(APPS.map((a) => {
         const own = folders.filter((f) => f.app.toLowerCase() === a.name.toLowerCase() && !a.defaults.includes(f.name)).map((f) => f.name);
@@ -39,10 +40,10 @@ export function useLibrary(root: string | null | undefined) {
     return () => sub.remove();
   }, [root, refresh]);
 
-  const save = async (link: { app: AppId; url: string; folder: string }) => {
+  const save = async (link: Link, choice: Choice) => {
     setMessage(null);
     try {
-      await saveVideo(link, setStep);
+      await saveVideo(link, choice, setStep);
       setMessage({ text: 'Saved. It is in the list below.', bad: false });
       await refresh();
       return true;

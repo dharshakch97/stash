@@ -40,6 +40,9 @@ const PATHS = {
   menu: 'M4 6.5h16M4 12h16M4 17.5h16',
   close: 'M5.5 5.5l13 13M18.5 5.5l-13 13',
   back: 'M15 5l-7 7l7 7',
+  play: 'M7 4.5v15l12-7.5z',
+  pause: 'M8 5v14M16 5v14',
+  music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M19 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0',
   search: 'M17 17l4 4M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   names: 'M4 6h16M4 12h16M4 18h16',
@@ -48,7 +51,7 @@ const PATHS = {
 export type IconName = keyof typeof PATHS | 'person';
 export function Icon({ name, size = 24, colour = C.ink }: { name: IconName; size?: number; colour?: string }) {
   if (name === 'person') return <Svg width={size} height={size} viewBox="0 0 24 24"><Circle cx={12} cy={8} r={4.4} fill={colour} /><Path d="M3.6 21a8.4 7.4 0 0 1 16.8 0Z" fill={colour} /></Svg>;
-  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={PATHS[name]} stroke={colour} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={PATHS[name]} fill={name === 'play' ? colour : 'none'} stroke={colour} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
 }
 
 export function IconButton({ name, label, onPress, colour, expanded }: { name: IconName; label: string; onPress: () => void; colour?: string; expanded?: boolean }) {

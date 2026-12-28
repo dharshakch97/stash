@@ -7,17 +7,20 @@ import { APPS, matchLink, type AppId } from '@stash/shared';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
 import { formatSize, plural, useAbout, useLibrary, type Library, type Video } from './library';
 import { Menu } from './Menu';
 import { Profile } from './Profile';
+import type { Link } from './save';
+import { Save } from './SaveScreen';
+import { SoundPlayer } from './SoundPlayer';
 import { APP_LOOK, AppFill, Button, C, field, FONT, Icon, IconButton, LinkButton, T } from './ui';
 import { useView, VideoList, ViewSwitch } from './VideoList';
 
-type Screen = { name: 'home' } | { name: 'app'; app: AppId; folder?: string } | { name: 'profile' } | { name: 'watch'; video: Video };
+type Screen = { name: 'home' } | { name: 'app'; app: AppId; folder?: string } | { name: 'profile' } | { name: 'save'; link: Link } | { name: 'watch'; video: Video };
 const HOME: Screen = { name: 'home' };
 
 export function App() {
@@ -39,7 +42,7 @@ function Main() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menu) setMenu(false);
-      else if (query !== null && screen.name !== 'watch') setQuery(null);
+      else if (query !== null && screen.name !== 'watch' && screen.name !== 'save') setQuery(null);
       else if (stack.length > 1) setStack(stack.slice(0, -1));
       else return false;
       return true;
@@ -67,8 +70,9 @@ function Main() {
   return (
     <View style={s.ground}>
       <View style={s.ground} importantForAccessibility={menu ? 'no-hide-descendants' : 'auto'}>
-        <StatusBar style={screen.name === 'app' && !menu ? 'light' : 'dark'} />
-        {screen.name === 'home' && <Home library={library} bar={bar} url={url} setUrl={setUrl} onWatch={watch} />}
+        <StatusBar style={(screen.name === 'app' || screen.name === 'save') && !menu ? 'light' : 'dark'} />
+        {screen.name === 'home' && <Home library={library} bar={bar} url={url} setUrl={setUrl} onLink={(link) => open({ name: 'save', link })} onWatch={watch} />}
+        {screen.name === 'save' && <Save link={screen.link} library={library} onCancel={back} onSave={async (choice) => { back(); if (await library.save(screen.link, choice)) setUrl(''); }} />}
         {screen.name === 'app' && <AppPage key={screen.app} library={library} bar={bar} app={screen.app} folder={screen.folder} onFolder={(folder) => setStack([...stack.slice(0, -1), { ...screen, folder }])} onWatch={watch} />}
         {screen.name === 'profile' && <Profile library={library} root={root} onChangeRoot={pick} onBack={back} />}
         {screen.name === 'watch' && <Watch video={screen.video} onBack={back} />}
@@ -112,16 +116,30 @@ function TopBar({ query, setQuery, onMenu, onProfile, onHome, light = false }: B
 
 const matches = (v: Video, query: string | null) => { const q = query?.trim().toLowerCase(); return !q || `${v.title} ${v.folder}`.toLowerCase().includes(q); };
 
-function Home({ library, bar, url, setUrl, onWatch }: { library: Library; bar: Bar; url: string; setUrl: (u: string) => void; onWatch: (v: Video) => void }) {
+function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library; bar: Bar; url: string; setUrl: (u: string) => void; onLink: (l: Link) => void; onWatch: (v: Video) => void }) {
   const [view, setView] = useView();
   const { step, message, setMessage, videos } = library;
   const link = matchLink(url);
   const app = link.app === 'threads' ? null : link.app;
   const label = link.app === 'threads' ? 'Threads' : APPS.find((a) => a.id === app)?.name ?? 'Link';
   const searching = !!bar.query?.trim();
-  const save = async () => {
+  const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(waiting.current), []);
+  const save = () => {
+    clearTimeout(waiting.current);
     if (!link.ok) return setMessage({ text: link.reason, bad: true });
-    if (await library.save(link)) setUrl('');
+    setMessage(null);
+    onLink(link);
+  };
+  const change = (t: string) => {
+    if (t === url) return;
+    setUrl(t);
+    if (t) setMessage(null);
+    // Typing changes one letter at a time. More than that is a paste, so look the video up at once.
+    const pasted = matchLink(t);
+    clearTimeout(waiting.current);
+    // A slow phone can hand over typed letters in groups, so wait until the text stops changing.
+    if (pasted.ok && Math.abs(t.length - url.length) !== 1) waiting.current = setTimeout(() => onLink(pasted), 400);
   };
 
   return (
@@ -136,7 +154,7 @@ function Home({ library, bar, url, setUrl, onWatch }: { library: Library; bar: B
               <T kind="heading">Paste a link. Keep the video.</T>
               <View style={[s.paste, { borderColor: app ? APP_LOOK[app].line : '#9aa6b5' }]}>
                 {app ? <AppFill app={app} style={s.pasteApp}><T kind="bold" style={{ color: '#fff' }}>{label}</T></AppFill> : <View style={[s.pasteApp, { backgroundColor: C.line }]}><T kind="bold">{label}</T></View>}
-                <TextInput style={s.pasteInput} accessibilityLabel="Video link" placeholder="Paste a link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} editable={!step} onChangeText={(t) => { if (t === url) return; setUrl(t); if (t) setMessage(null); }} />
+                <TextInput style={s.pasteInput} accessibilityLabel="Video link" placeholder="Paste a link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} editable={!step} onChangeText={change} />
               </View>
               {step
                 ? <View style={s.progress}>
@@ -194,7 +212,7 @@ function Watch({ video, onBack }: { video: Video; onBack: () => void }) {
     <ScrollView style={s.ground} contentContainerStyle={{ paddingBottom: 28 + bottom }}>
       <View style={[s.top, s.topRow, { paddingTop: top + 10, backgroundColor: C.card }]}><IconButton name="back" label="Back" onPress={onBack} /><T kind="heading" numberOfLines={1} style={{ flex: 1 }}>{video.folder}</T></View>
       <View style={s.header}>
-        <VideoView style={s.video} player={player} nativeControls contentFit="contain" />
+        {video.isAudio ? <SoundPlayer player={player} app={video.id} /> : <VideoView style={s.video} player={player} nativeControls contentFit="contain" />}
         {failed && <T kind="error">This phone cannot play the file. Try another player app.</T>}
         <T kind="title">{video.title}</T>
         <T kind="quiet">In {video.app}, {video.folder}. {[formatSize(video.size), video.type, info?.lines ? `${info.lines}p` : ''].filter(Boolean).join(', ')}.</T>

@@ -3,7 +3,7 @@ import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
 import { formatSize, formatTime, useAbout, type Video } from './library';
-import { AppFill, C, Dot, Icon, T } from './ui';
+import { APP_LOOK, AppFill, C, Dot, Icon, T } from './ui';
 
 const VIEWS = [{ id: 'grid', label: 'Grid' }, { id: 'names', label: 'Names only' }, { id: 'details', label: 'Details' }] as const;
 export type View3 = (typeof VIEWS)[number]['id'];
@@ -42,7 +42,7 @@ function Card({ video, tall, showFolder, onPress }: { video: Video; tall: boolea
     <Pressable accessibilityRole="button" accessibilityLabel={video.title} onPress={onPress} style={s.card}>
       <View style={[s.picture, { aspectRatio: tall ? 0.86 : 1.62 }]}>
         {info?.picture ? <Image source={{ uri: info.picture }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          : info && <AppFill app={video.id} style={s.noPicture}><Icon name="grid" size={34} colour="#fff" /></AppFill>}
+          : info && <AppFill app={video.id} style={s.noPicture}><Icon name={video.isAudio ? 'music' : 'grid'} size={34} colour="#fff" /></AppFill>}
         {!!info?.duration && <T kind="semi" style={s.time}>{formatTime(info.duration)}</T>}
       </View>
       <T kind="bold" numberOfLines={2}>{video.title}</T>
@@ -54,7 +54,7 @@ function Card({ video, tall, showFolder, onPress }: { video: Video; tall: boolea
 function Row({ video, details, onPress }: { video: Video; details: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={video.title} onPress={onPress} style={s.row}>
-      <Dot app={video.id} />
+      {video.isAudio ? <View style={s.note}><Icon name="music" size={18} colour={APP_LOOK[video.id].line} /></View> : <Dot app={video.id} />}
       <View style={{ flex: 1 }}><T kind="semi" numberOfLines={details ? 2 : 1}>{details ? video.title : video.name}</T>{details && <Facts video={video} />}</View>
     </Pressable>
   );
@@ -75,5 +75,6 @@ const s = StyleSheet.create({
   noPicture: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   time: { position: 'absolute', right: 6, bottom: 6, paddingHorizontal: 7, borderRadius: 6, backgroundColor: C.ink, color: '#fff', fontSize: 13, overflow: 'hidden' },
   where: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  note: { width: 18, marginHorizontal: -2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line },
 });

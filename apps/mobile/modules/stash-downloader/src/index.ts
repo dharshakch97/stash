@@ -13,6 +13,8 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   prepare(): Promise<string>;
   /** Runs yt-dlp and returns what it printed. */
   run(args: string[], url: string): Promise<string>;
+  /** The same without onLine events, for answers too long to send line by line. */
+  lookUp(args: string[], url: string): Promise<string>;
   cancel(): void;
   /** An empty temporary folder for one download. */
   newTemp(): Promise<string>;

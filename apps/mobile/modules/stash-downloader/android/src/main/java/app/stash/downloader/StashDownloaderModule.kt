@@ -80,18 +80,10 @@ class StashDownloaderModule : Module() {
     AsyncFunction("prepare") Coroutine { -> withContext(Dispatchers.IO) { prepare() } }
 
     AsyncFunction("run") Coroutine { args: List<String>, url: String ->
-      withContext(Dispatchers.IO) {
-        // "--" ends the options, so a link can never be read as one.
-        val request = YoutubeDLRequest(url).addCommands(args + "--")
-        try {
-          YoutubeDL.getInstance().execute(request, PROCESS, false) { _, _, line -> sendEvent("onLine", mapOf("line" to line)) }.out
-        } catch (e: YoutubeDL.CanceledException) {
-          throw StashError("CANCELLED")
-        } catch (e: Exception) {
-          throw StashError(e.message ?: "yt-dlp stopped.", e)
-        }
-      }
+      withContext(Dispatchers.IO) { ytdlp(args, url) { _, _, line -> sendEvent("onLine", mapOf("line" to line)) } }
     }
+    // The answer is one very long line, so it is not sent as events.
+    AsyncFunction("lookUp") Coroutine { args: List<String>, url: String -> withContext(Dispatchers.IO) { ytdlp(args, url, null) } }
 
     Function("cancel") { YoutubeDL.getInstance().destroyProcessById(PROCESS); Unit }
 
@@ -128,6 +120,18 @@ class StashDownloaderModule : Module() {
       } catch (_: Exception) { /* offline: keep the version it has */ }
     }
     return ytdlp.version(context) ?: "built in"
+  }
+
+  private fun ytdlp(args: List<String>, url: String, onLine: ((Float, Long, String) -> Unit)?): String {
+    // "--" ends the options, so a link can never be read as one.
+    val request = YoutubeDLRequest(url).addCommands(args + "--")
+    try {
+      return YoutubeDL.getInstance().execute(request, PROCESS, false, onLine).out
+    } catch (e: YoutubeDL.CanceledException) {
+      throw StashError("CANCELLED")
+    } catch (e: Exception) {
+      throw StashError(e.message ?: "yt-dlp stopped.", e)
+    }
   }
 
   private fun chosenTree(): Uri? {
@@ -184,7 +188,8 @@ class StashDownloaderModule : Module() {
     // Only files from our own temporary folder may be moved out.
     if (!file.canonicalPath.startsWith(temp.canonicalPath + File.separator) || !file.isFile) throw StashError("The finished video was not found.")
     val target = childOrNew(childOrNew(stash(true)!!, app), folder)
-    val type = if (file.extension == "m4a") "audio/mp4" else "video/mp4"
+    // Android adds .mp4 to a name whose type it thinks is wrong.
+    val type = when (file.extension) { "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; else -> "video/mp4" }
     // Android adds " (1)" when the name is taken.
     val doc = DocumentsContract.createDocument(resolver, target, type, "$name.${file.extension}") ?: throw StashError("The video could not be put in its folder.")
     try {
