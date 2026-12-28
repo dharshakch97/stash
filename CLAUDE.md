@@ -33,6 +33,12 @@ This is an npm workspaces monorepo: `apps/server`, `apps/web` and `packages/*`. 
 
 Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
 
+## Branches and pull requests
+
+- Never commit to `main`. Use `feature/<what-it-adds>` for new things and `fix/<what-was-wrong>` for bugs, then open a pull request. `release/<version>` is for fixing a version while `main` moves on.
+- GitHub rules protect `main` and `release/**`: a pull request, a passing `checks` job, no force push, no deletion.
+- Merging publishes an APK to phones, so leave merging to the owner. The pull request's title becomes the release note, so write it for someone using the app.
+
 ## Where things are
 
 | Path | What it does |
@@ -72,7 +78,7 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - Choices are remembered only when changed by hand: `quality`, `folder.<app>` and `sharedLinks` (`usual` or `ask`) in the module's settings.
 - `keep()` must give Android the right type (`audio/mpeg` for MP3), or it adds .mp4 to the name.
 - yt-dlp updates itself in the app, at most once a day.
-- `.github/workflows/android-apk.yml` builds, signs and publishes the APK. The signing key is in GitHub secrets and in `~/.stash-android` on the owner's Mac. Never commit it, and never replace it: phones refuse updates signed with another key.
+- `.github/workflows/android-apk.yml` builds, signs and publishes the APK on every merge to `main` or `release/**`, or by hand. Only `main` moves the shared "latest" link. The signing key is in GitHub secrets and in `~/.stash-android` on the owner's Mac. Never commit it, and never replace it: phones refuse updates signed with another key.
 - Tested on virtual Android 7 and 16 phones on 27 December 2026: choosing a folder, YouTube in 1080p, Instagram, playback, cancel. The owner confirmed YouTube, Instagram and X on a real Android 16 phone the same day.
 - **For each release,** add an entry under "Releases and changes" in `README.md` (new, fixed) and update "Coming next". The version is `app.json`'s first two numbers plus the workflow's run number.
 - The icon is `apps/web/public/icon.svg`; the PNG files in `apps/mobile/assets` are made from it.

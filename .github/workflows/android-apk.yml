@@ -1,9 +1,13 @@
 # Builds the Android app and puts it in a GitHub release.
-# Start it from the Actions tab: "Android APK", then "Run workflow".
+# Runs when a pull request is merged into main or a release/ branch. To run it by hand,
+# open the Actions tab: "Android APK", then "Run workflow".
+# Only builds from main change the shared link below, so a fix to an old version does not replace the newest one.
 # The newest APK is always at: https://github.com/<owner>/<repo>/releases/latest/download/stash.apk
 name: Android APK
 
 on:
+  push:
+    branches: [main, 'release/**']
   workflow_dispatch:
     inputs:
       notes:
@@ -19,6 +23,8 @@ concurrency:
 
 jobs:
   apk:
+    # Making a new release/ branch is also a push, but nothing has been merged yet.
+    if: ${{ !github.event.created }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -87,6 +93,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.name }}
           NOTES: ${{ inputs.notes }}
         run: |
-          gh release create "android-v$VERSION" stash.apk --target "$GITHUB_SHA" --latest \
+          if [ -z "$NOTES" ]; then
+            # The pull request's title: on a merge commit it is the first line of the body.
+            NOTES="$(git log -1 --format=%s)"
+            case "$NOTES" in "Merge pull request"*) NOTES="$(git log -1 --format=%b | head -n 1)" ;; esac
+            NOTES="${NOTES:+${NOTES%.}.}"
+          fi
+          latest=false
+          if [ "$GITHUB_REF_NAME" = main ]; then latest=true; fi
+          gh release create "android-v$VERSION" stash.apk --target "$GITHUB_SHA" --latest="$latest" \
             --title "Stash for Android $VERSION" \
             --notes "${NOTES:-Test version.} For Android 7 and newer. Download stash.apk on the phone and open it to install."
