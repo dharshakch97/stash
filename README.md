@@ -76,7 +76,7 @@ Everything that has changed, newest first. The Android version is on the app's [
 
 Fixed:
 
-- Names of new videos from X show "&" instead of "&amp;amp;"
+- Names of new videos from X show `&` instead of `&amp;`
 - M4A shows an estimated size for videos from X
 
 ### Android 0.3.3 and web app, 28 December 2026
