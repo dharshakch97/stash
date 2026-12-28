@@ -12,7 +12,7 @@ export function explain(stderr: string, app: AppId, loginHelp: string, updateHel
   else if (/http error 404|video unavailable|has been removed|does not exist/.test(l)) help = 'That video was not found. It may have been deleted.';
   else if (/requested format/.test(l)) help = 'That quality is not available. Choose another.';
   else if (/http error 403|unable to extract|nsig|signature/.test(l)) help = `The site refused the download or has changed something. ${updateHelp}`;
-  else if (/getaddrinfo|resolve|timed out|connection|network/.test(l)) help = 'Could not reach the site. Check your internet connection.';
+  else if (/getaddrinfo|associated with hostname|resolve|timed out|connection|network/.test(l)) help = 'Could not reach the site. Check your internet connection.';
   return [help || 'The video could not be downloaded.', line && `(${line.slice(0, 300)})`].filter(Boolean).join(' ');
 }
 
@@ -67,7 +67,8 @@ export function qualitiesFrom(formats: Format[], duration: number | null): Quali
   if (audio.length || video.some((f) => f.acodec !== 'none')) {
     // The best MP3 setting averages about 245 kbit/s, whatever the original was.
     out.push({ id: 'mp3', label: 'MP3', size: duration ? Math.round((245_000 * duration) / 8) : null });
-    out.push({ id: 'audio', label: 'M4A', size: bytes(audio.find((f) => f.ext === 'm4a') ?? audio[0]) });
+    // X does not say how big its sound is. 128 kbit/s is usual.
+    out.push({ id: 'audio', label: 'M4A', size: bytes(audio.find((f) => f.ext === 'm4a') ?? audio[0]) ?? (duration ? Math.round((128_000 * duration) / 8) : null) });
   }
   return out;
 }

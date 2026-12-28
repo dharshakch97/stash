@@ -42,6 +42,8 @@ test('links at the end of X titles are left out', () => {
   assert.equal(cleanTitle('🦇 - https://t.co/FIC7a6zhza'), '🦇');
   assert.equal(cleanTitle('https://t.co/AbC123'), 'https://t.co/AbC123');
   assert.equal(cleanTitle('How https://t.co/x works'), 'How https://t.co/x works');
+  assert.equal(cleanTitle("Anirudh - Nolan &amp; Anirudh&#39;s instant Drugs https://t.co/AbC123"), "Anirudh - Nolan & Anirudh's instant Drugs");
+  assert.equal(cleanTitle('A &amp;lt; B & C &#x1F987; &#9999999; &unknown;'), 'A &lt; B & C 🦇 &#9999999; &unknown;');
 });
 
 test('folders cannot point outside Stash', () => {
@@ -134,6 +136,8 @@ test('MP3 and M4A are offered only when there is sound, and get the right file t
   assert.deepEqual([gif.folder, gif.qualities.map((q) => q.id)], ['GIFs', ['480']]);
   const silent = readInfo({ title: 's', formats: [{ height: 240, width: 320, vcodec: 'avc1', acodec: 'none' }] }, link);
   assert.deepEqual(silent.qualities.map((q) => q.id), ['240']);
+  const post = readInfo({ title: 'p', duration: 53, formats: [{ height: 720, width: 1280, tbr: 1000 }] }, link);
+  assert.equal(post.qualities.find((q) => q.id === 'audio')?.size, 848000);
   assert.throws(() => readInfo({ is_live: true }, link), /live/);
   assert.throws(() => readInfo({ entries: [] }, link), /no video/);
 });
@@ -154,6 +158,7 @@ test('progress counts sound as the last part of a video, but as everything for a
 });
 
 test('errors say what to do', () => {
+  assert.match(explain("ERROR: [youtube] x: Unable to download API page: [Errno 7] No address associated with hostname", 'youtube', ''), /internet connection/);
   assert.match(explain('ERROR: [Instagram] x: login required', 'instagram', 'Use the profile page.'), /profile page/);
   assert.match(explain("ERROR: [youtube] Sign in to confirm you're not a bot", 'youtube', ''), /not a bot/);
   assert.match(explain('', 'x', ''), /could not be downloaded/);

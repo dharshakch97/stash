@@ -72,6 +72,18 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
+### Android 0.3.5 and web app, 28 December 2026
+
+Fixed:
+
+- Names of new videos from X show `&` instead of `&amp;`
+- M4A shows an estimated size for videos from X
+- With no internet, the Android app tells you to check your connection
+
+Better in the Android app:
+
+- While a video is looked up, the save screen shows its outline instead of an empty page
+
 ### Android 0.3.3 and web app, 28 December 2026
 
 New in the Android app:
