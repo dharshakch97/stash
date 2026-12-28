@@ -3,12 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { cleanTitle, explain, formatArgs, matchLink, safeName } from '@stash/shared';
+import { cleanTitle, explain, extensionOf, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, startQuality } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
 const lib = await import('../src/library.ts');
-const { qualitiesFrom } = await import('../src/downloader.ts');
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const put = (rel: string, text = rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
@@ -122,9 +121,36 @@ test('qualities use the shorter side, so upright videos are labelled correctly',
     { width: 716, height: 1272, vcodec: 'avc1', acodec: 'none', filesize: 500 },
     { vcodec: 'none', acodec: 'mp4a', filesize: 100, tbr: 128 },
   ], 10);
-  assert.deepEqual(q, [{ id: '1080', label: '1080p', size: 1000 }, { id: '720', label: '720p', size: 600 }, { id: 'audio', label: 'Audio only', size: 100 }]);
+  assert.deepEqual(q, [{ id: '1080', label: '1080p', size: 1000 }, { id: '720', label: '720p', size: 600 }, { id: 'mp3', label: 'MP3', size: 306250 }, { id: 'audio', label: 'M4A', size: 100 }]);
   assert.equal(qualitiesFrom([{ url: 'x' }], null)[0].id, 'best');
   assert.ok(formatArgs('720').includes('res:720,vcodec:h264,acodec:aac'));
+});
+
+test('MP3 and M4A are offered only when there is sound, and get the right file type', () => {
+  assert.deepEqual(formatArgs('mp3').slice(-5), ['-x', '--audio-format', 'mp3', '--audio-quality', '0']);
+  assert.deepEqual(['mp3', 'audio', '720', 'best'].map(extensionOf), ['.mp3', '.m4a', '.mp4', '.mp4']);
+  const link = { app: 'x' as const, folder: 'Videos' };
+  const gif = readInfo({ title: 'g', formats: [{ height: 480, width: 480, url: 'https://video.twimg.com/tweet_video/a.mp4' }] }, link);
+  assert.deepEqual([gif.folder, gif.qualities.map((q) => q.id)], ['GIFs', ['480']]);
+  const silent = readInfo({ title: 's', formats: [{ height: 240, width: 320, vcodec: 'avc1', acodec: 'none' }] }, link);
+  assert.deepEqual(silent.qualities.map((q) => q.id), ['240']);
+  assert.throws(() => readInfo({ is_live: true }, link), /live/);
+  assert.throws(() => readInfo({ entries: [] }, link), /no video/);
+});
+
+test('the save screen starts on the usual choice, or the nearest below it', () => {
+  const has = (...ids: string[]) => ids.map((id) => ({ id, label: id, size: null }));
+  assert.equal(startQuality(has('1080', '720', 'mp3'), 'mp3'), 'mp3');
+  assert.equal(startQuality(has('2160', '720', '480'), '1080'), '720');
+  assert.equal(startQuality(has('2160', '1080', '480'), 'mp3'), '1080');
+  assert.equal(startQuality(has('720'), '360'), '720');
+});
+
+test('progress counts sound as the last part of a video, but as everything for audio', () => {
+  assert.equal(percentOf('PROG 50 100 NA avc1', '1080'), 46);
+  assert.equal(percentOf('PROG 50 NA 100 none', '1080'), 96);
+  assert.equal(percentOf('PROG 50 100 NA none', 'mp3'), 46);
+  assert.equal(percentOf('POST', 'mp3'), null);
 });
 
 test('errors say what to do', () => {

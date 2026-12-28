@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { APPS, type Health, type Settings } from '@stash/shared';
+import { APPS, USUAL, type Health, type Settings } from '@stash/shared';
 import { api, formatSize, plural } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { useStore } from '../store.tsx';
 
 const BROWSERS = [['', 'Do not use a login'], ['chrome', 'Chrome'], ['safari', 'Safari'], ['firefox', 'Firefox'], ['brave', 'Brave'], ['edge', 'Edge']];
-const QUALITIES = [['2160', '2160p (4K)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p'], ['audio', 'Audio only']];
 
 export function Profile() {
   const { library, settings, setSettings, act } = useStore();
@@ -56,7 +55,7 @@ export function Profile() {
         <section>
           <h2>When you save</h2>
           <div className="two">
-            <label className="field">Usual quality<select value={settings.quality} onChange={(e) => save({ quality: e.target.value })}>{QUALITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="field">Usual quality<select value={settings.quality} onChange={(e) => save({ quality: e.target.value })}>{USUAL.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}</select></label>
             <label className="field">Login for Instagram and X<select disabled={inDocker} value={inDocker ? '' : settings.loginFrom} onChange={(e) => save({ loginFrom: e.target.value })}>{BROWSERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           </div>
           <p className="quiet">{inDocker && 'Logins do not work in Docker. Use npm start when a post needs one. '}Some posts only open when you are logged in. Choosing a browser lets the downloader use your login there. Saving a lot this way can get an account limited, so leave it off until a post needs it.</p>

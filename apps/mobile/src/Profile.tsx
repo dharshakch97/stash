@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
+import { USUAL } from '@stash/shared';
 import { about, formatSize, plural, type Library } from './library';
+import { usualQuality } from './SaveScreen';
 import { AppFill, Button, C, Dot, field, Icon, IconButton, LinkButton, T } from './ui';
 
 export function Profile({ library, root, onChangeRoot, onBack }: { library: Library; root: string; onChangeRoot: () => void; onBack: () => void }) {
@@ -10,6 +12,7 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
   const [name, setName] = useState(() => Stash.getSetting('name'));
   const [username, setUsername] = useState(() => Stash.getSetting('username'));
   const [draft, setDraft] = useState<{ name: string; username: string } | null>(null);
+  const [shared, setShared] = useState(() => Stash.getSetting('sharedLinks') || 'usual');
   const [seconds, setSeconds] = useState(0);
   const { videos, apps, step } = library;
 
@@ -51,6 +54,11 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
           <View style={s.table}>{stats.map((a) => <View key={a.id} style={s.line}><Dot app={a.id} size={16} /><T kind="bold" style={{ flex: 1 }}>{a.name}</T><T>{plural(a.count, 'video')}</T><T style={s.size}>{formatSize(a.size)}</T></View>)}</View>
         </View>
         <View style={s.section}>
+          <T kind="heading">Links shared to Stash</T>
+          <View style={s.choices}>{[['usual', 'Use my usual choice'], ['ask', 'Ask each time']].map(([id, label]) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: shared === id }} onPress={() => { setShared(id); Stash.setSetting('sharedLinks', id); }} style={[s.choice, shared === id && s.chosen]}><T kind="bold" style={{ color: shared === id ? '#fff' : C.ink }}>{label}</T></Pressable>)}</View>
+          <T kind="quiet">Your usual choice is {USUAL.find((q) => q.id === usualQuality())?.label ?? '1080p'}. It changes when you pick another one while saving. Sharing from other apps comes in the next version.</T>
+        </View>
+        <View style={s.section}>
           <T kind="heading">Where videos are kept</T>
           <View style={s.line}><T style={{ flex: 1 }}>{root.toLowerCase() === 'stash' ? root : `${root} / Stash`}, on this phone</T><LinkButton label="Change" disabled={!!step} onPress={onChangeRoot} /></View>
           <T kind="quiet">Changing this does not move the videos you already have.</T>
@@ -67,6 +75,9 @@ const s = StyleSheet.create({
   face: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink },
   form: { gap: 10 },
   section: { gap: 14 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { minHeight: 48, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 2, borderColor: C.edge, borderRadius: 12, backgroundColor: C.card },
+  chosen: { backgroundColor: C.ink, borderColor: C.ink },
   summary: { fontSize: 18, lineHeight: 26 },
   usage: { height: 30, flexDirection: 'row', gap: 3, borderRadius: 10, overflow: 'hidden' },
   table: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: 14, backgroundColor: C.card },

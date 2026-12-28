@@ -1,4 +1,4 @@
-import { APPS, cleanTitle, explain, formatArgs, safeName, type AppId } from '@stash/shared';
+import { APPS, explain, formatArgs, percentOf, readInfo, safeName, type AppId, type Found } from '@stash/shared';
 import Stash from '../modules/stash-downloader/src';
 
 const LOGIN_HELP = 'This post needs a login, which this version cannot use yet.';
@@ -6,41 +6,59 @@ const UPDATE_HELP = 'Stash updates its downloader once a day, so try again later
 const COMMON = ['--ignore-config', '--no-playlist', '--playlist-items', '1'];
 
 export interface Step { text: string; percent: number | null }
+export interface Link { app: AppId; url: string; folder: string }
+export interface Choice { name: string; quality: string; folder: string }
+
+const readable = (app: AppId) => (e: Error): never => {
+  if (e.message.includes('CANCELLED')) throw new Error('Stopped.');
+  throw new Error(explain(e.message.slice(Math.max(0, e.message.indexOf('ERROR'))), app, LOGIN_HELP, UPDATE_HELP));
+};
+
+// Only one yt-dlp runs at a time, so a new lookup waits for a cancelled one to end.
+let last: Promise<unknown> = Promise.resolve();
+
+/** Asks the site what the video is and which qualities it has. Downloads nothing. */
+export function lookUp(link: Link): { found: Promise<Found>; cancel: () => void } {
+  let stopped = false, running = false;
+  const check = () => { if (stopped) throw new Error('Stopped.'); };
+  const work = async () => {
+    check();
+    await Stash.prepare();
+    check();
+    running = true;
+    const out = await Stash.lookUp([...COMMON, '-J'], link.url).catch(readable(link.app)).finally(() => { running = false; });
+    let info;
+    try { info = JSON.parse(out.slice(out.indexOf('{'))); } catch { throw new Error('The site sent back something unexpected. Try again.'); }
+    return readInfo(info, link);
+  };
+  const found = last.then(work);
+  last = found.catch(() => {});
+  return { found, cancel: () => { stopped = true; if (running) Stash.cancel(); } };
+}
 
 /** Downloads one link into Stash/<app>/<folder>/ and returns the new file. */
-export async function saveVideo(link: { app: AppId; url: string; folder: string }, onStep: (s: Step) => void): Promise<string> {
+export async function saveVideo(link: Link, choice: Choice, onStep: (s: Step) => void): Promise<string> {
   let shown = 0;
   const watch = Stash.addListener('onLine', ({ line }) => {
-    if (line.startsWith('POST')) return onStep({ text: 'Finishing', percent: 99 });
-    if (!line.startsWith('PROG ')) return;
-    const [, done, total, guess, vcodec] = line.split(' ');
-    const all = Number(total) || Number(guess);
-    if (!all) return;
-    // Picture and sound arrive as two files. Sound is small, so it is the last few percent.
-    const part = Math.min(1, Number(done) / all);
-    const percent = Math.round(vcodec === 'none' ? 92 + part * 7 : part * 92);
-    if (percent > shown) { shown = percent; onStep({ text: 'Downloading', percent }); }
+    if (line.startsWith('POST')) return onStep({ text: choice.quality === 'mp3' ? 'Making the MP3' : 'Finishing', percent: 99 });
+    const percent = percentOf(line, choice.quality);
+    if (percent !== null && percent > shown) { shown = percent; onStep({ text: 'Downloading', percent }); }
   });
   try {
     onStep({ text: 'Getting ready', percent: null });
     await Stash.prepare();
     const dir = await Stash.newTemp();
-    onStep({ text: 'Looking up the video', percent: null });
     const out = await Stash.run([
-      ...COMMON, ...formatArgs('1080'), '--newline', '--no-simulate', '--no-mtime',
+      ...COMMON, ...formatArgs(choice.quality), '--newline', '--no-simulate', '--no-mtime',
       '--progress', '--progress-template', 'download:PROG %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(info.vcodec)s',
       '--progress-template', 'postprocess:POST',
-      '--print', 'before_dl:NAME %(title)s', '--print', 'after_move:FILE %(filepath)s',
+      '--print', 'after_move:FILE %(filepath)s',
       '-o', `${dir}/video.%(ext)s`,
-    ], link.url).catch((e: Error) => {
-      if (e.message.includes('CANCELLED')) throw new Error('Stopped.');
-      throw new Error(explain(e.message.slice(e.message.indexOf('ERROR')), link.app, LOGIN_HELP, UPDATE_HELP));
-    });
-    const find = (key: string) => out.split(/\r?\n/).find((l) => l.startsWith(`${key} `))?.slice(key.length + 1).trim();
-    const file = find('FILE');
+    ], link.url).catch(readable(link.app));
+    const file = out.split(/\r?\n/).find((l) => l.startsWith('FILE '))?.slice(5).trim();
     if (!file) throw new Error('The video could not be downloaded.');
     onStep({ text: 'Putting it in your folder', percent: 100 });
-    return await Stash.keep(file, APPS.find((a) => a.id === link.app)!.name, link.folder, safeName(cleanTitle(find('NAME') ?? ''), 'Untitled video'));
+    return await Stash.keep(file, APPS.find((a) => a.id === link.app)!.name, choice.folder, safeName(choice.name, 'Untitled video'));
   } finally {
     watch.remove();
     await Stash.clearTemp().catch(() => {});

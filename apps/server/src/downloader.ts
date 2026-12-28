@@ -2,14 +2,12 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanTitle, explain, formatArgs, matchLink, safeName, type AppId, type Job, type JobStatus, type Preview, type QualityChoice } from '@stash/shared';
+import { explain, formatArgs, matchLink, percentOf, readInfo, safeName, type AppId, type Job, type JobStatus, type Preview } from '@stash/shared';
 import { IN_DOCKER, TEMP, YTDLP } from './config.ts';
 import { db, getSettings } from './db.ts';
 import { addSaved, folderPath, freePath, UserError } from './library.ts';
 
 export const BROWSERS = ['chrome', 'safari', 'firefox', 'brave', 'edge'];
-
-const STEPS = [2160, 1440, 1080, 720, 480, 360];
 
 function commonArgs(app: AppId): string[] {
   const args = ['--ignore-config', '--no-playlist', '--playlist-items', '1', '--js-runtimes', `node:${process.execPath}`];
@@ -26,32 +24,6 @@ const loginHelp = IN_DOCKER
 const notFound = (e: NodeJS.ErrnoException) => (e.code === 'ENOENT' ? 'yt-dlp is not installed. In Terminal, run: brew install yt-dlp ffmpeg' : e.message);
 
 // ---------- preview ----------
-interface Format { width?: number; height?: number; vcodec?: string; acodec?: string; filesize?: number; filesize_approx?: number; url?: string; tbr?: number }
-
-export function qualitiesFrom(formats: Format[], duration: number | null): QualityChoice[] {
-  const lines = (f: Format) => (f.width && f.height ? Math.min(f.width, f.height) : f.height ?? 0);
-  const bytes = (f?: Format) => (f ? f.filesize ?? f.filesize_approx ?? (f.tbr && duration ? Math.round((f.tbr * 1000 * duration) / 8) : null) : null);
-  const video = formats.filter((f) => f.vcodec !== 'none' && lines(f) > 0);
-  const audio = formats.filter((f) => f.vcodec === 'none' && f.acodec && f.acodec !== 'none');
-  const bestAudio = audio.toSorted((a, b) => (b.tbr ?? 0) - (a.tbr ?? 0))[0];
-  const heights = [...new Set(video.map(lines))].sort((a, b) => b - a);
-
-  const out: QualityChoice[] = [];
-  for (const step of STEPS) {
-    // Sites use odd sizes such as 1072 or 716, so match to the nearest usual step.
-    const near = heights.filter((h) => h <= step * 1.05 && h > step * 0.75);
-    if (!near.length) continue;
-    const top = video.filter((f) => lines(f) === near[0]);
-    const pick = top.find((f) => f.vcodec?.startsWith('avc')) ?? top[0];
-    const v = bytes(pick);
-    const a = pick.acodec === 'none' ? bytes(bestAudio) : 0;
-    out.push({ id: String(step), label: `${step}p`, size: v === null ? null : v + (a ?? 0) });
-  }
-  if (!out.length) out.push({ id: 'best', label: 'Best available', size: null });
-  if (audio.length || video.some((f) => f.acodec && f.acodec !== 'none')) out.push({ id: 'audio', label: 'Audio only', size: bytes(bestAudio) });
-  return out;
-}
-
 const previews = new Map<string, Preview & { thumbUrl: string | null }>();
 
 export function getPreview(id: string) {
@@ -74,22 +46,12 @@ export async function preview(raw: string): Promise<Preview> {
       try { resolve(JSON.parse(out)); } catch { reject(new UserError('The site sent back something unexpected.', 502)); }
     });
   });
-  const item = Array.isArray(info.entries) ? info.entries.find(Boolean) : info;
-  if (!item) throw new UserError('There is no video at that link.', 422);
-  if (item.is_live) throw new UserError('This is a live stream. Save it after it ends.', 422);
-
-  const formats: Format[] = item.formats ?? [];
-  const isGif = link.app === 'x' && formats.some((f) => f.url?.includes('/tweet_video/'));
+  let found;
+  try { found = readInfo(info, link); } catch (e) { throw new UserError((e as Error).message, 422); }
   const saved = db.prepare('SELECT id, path FROM videos WHERE source_url = ? AND missing = 0').get(link.url) as { id: number; path: string } | undefined;
   const p = {
-    id: crypto.randomUUID(), url: link.url, app: link.app,
-    title: safeName(cleanTitle(String(item.title ?? info.title ?? '')), 'Untitled video'),
-    duration: Number(item.duration) || null,
-    thumbUrl: typeof item.thumbnail === 'string' ? item.thumbnail : null,
-    hasThumbnail: typeof item.thumbnail === 'string',
-    folder: isGif ? 'GIFs' : link.folder,
-    qualities: qualitiesFrom(formats, Number(item.duration) || null),
-    count: Number(info.playlist_count ?? info.n_entries) || 1,
+    id: crypto.randomUUID(), url: link.url, app: link.app, ...found,
+    hasThumbnail: found.thumbUrl !== null,
     alreadySaved: saved ? { id: saved.id, title: path.parse(saved.path).name } : null,
   };
   previews.set(p.id, p);
@@ -172,12 +134,8 @@ function next() {
     if (line.startsWith('FILE ')) file = line.slice(5).trim();
     else if (line.startsWith('POST')) setJob(job.id, 'finishing', 99);
     else if (line.startsWith('PROG ')) {
-      const [, done, total, guess, vcodec] = line.split(' ');
-      const all = Number(total) || Number(guess);
-      if (!all) return;
-      // Picture and sound arrive as two files. Sound is small, so it is the last few percent.
-      const part = Math.min(1, Number(done) / all);
-      const percent = vcodec === 'none' && job.quality !== 'audio' ? 92 + part * 7 : part * 92;
+      const percent = percentOf(line, job.quality);
+      if (percent === null) return;
       if (percent > shown) { shown = percent; db.prepare('UPDATE jobs SET progress = ? WHERE id = ?').run(Math.round(shown), job.id); }
     }
   };

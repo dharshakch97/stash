@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { AppId, Health, Settings } from '@stash/shared';
+import { USUAL, type AppId, type Health, type Settings } from '@stash/shared';
 import { FFMPEG, HOST, IN_DOCKER, PORT, SHOWN_ROOT, YTDLP } from './config.ts';
 import { getSettings, saveSettings } from './db.ts';
 import * as downloads from './downloader.ts';
@@ -115,7 +115,7 @@ app.delete('/api/jobs/:id', async (req) => { downloads.removeJob(idOf(req)); ret
 
 // ---------- profile ----------
 app.get('/api/settings', async () => getSettings());
-app.patch('/api/settings', body({ name: text(100), username: text(60), quality: { enum: ['2160', '1440', '1080', '720', '480', '360', 'audio'] }, loginFrom: { enum: ['', ...downloads.BROWSERS] } }), async (req) =>
+app.patch('/api/settings', body({ name: text(100), username: text(60), quality: { enum: USUAL.map((q) => q.id) }, loginFrom: { enum: ['', ...downloads.BROWSERS] } }), async (req) =>
   saveSettings(req.body as Partial<Settings>));
 app.get('/api/health', async (): Promise<Health> => {
   const [ytdlp, ffmpeg] = await Promise.all([

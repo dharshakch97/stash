@@ -72,6 +72,24 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
+### Android 0.3.3 and web app, 28 December 2026
+
+New in the Android app:
+
+- Pasting a link looks up the video first and opens a save screen. Nothing downloads until you tap Save
+- Choose from the qualities the video really has, with estimated sizes
+- Save the sound only, as MP3 or M4A
+- Choose the name and the subfolder, or make a new subfolder, before saving
+- The last quality, and the last subfolder for each app, are remembered
+- Audio files show a music icon and have their own player
+- A Profile setting for links shared to Stash: use the usual choice, or ask each time. It takes effect when sharing is added
+
+New in the web app:
+
+- MP3, next to M4A (which was called "Audio only")
+- The last quality and subfolder are remembered here too
+- 240p and 144p, for old videos that have nothing better
+
 ### Android 0.2.2, 27 December 2026
 
 New:
@@ -121,10 +139,12 @@ Fixed:
 
 For the Android app, in this order:
 
-1. Choose the name, quality and subfolder before saving
-2. Move, rename and delete videos, and write notes
-3. Keep saving when the app is in the background
-4. Continue a video where you stopped
+1. Share a link to Stash from another app, with a queue that keeps saving in the background
+2. Pick up a copied link when Stash opens
+3. "Update downloader now", and one automatic retry after an update
+4. Updates to Stash from inside the app
+5. Move, rename and delete videos, and write notes
+6. Continue a video where you stopped
 
 Later, for both: selecting several videos at once.
 
