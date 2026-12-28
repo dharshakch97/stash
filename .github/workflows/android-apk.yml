@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   apk:
+    # Making a new release/ branch is also a push, but nothing has been merged yet.
+    if: ${{ !github.event.created }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
