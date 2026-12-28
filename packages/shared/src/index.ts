@@ -25,8 +25,17 @@ export function safeName(raw: string, fallback = ''): string {
   return name || fallback;
 }
 
+const HTML_CODES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** X sends "&" as "&amp;". Each code is read once, so "&amp;lt;" becomes "&lt;". */
+const readHtmlCodes = (text: string) => text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi, (all, dec, hex, name) => {
+  if (name) return HTML_CODES[name.toLowerCase()];
+  const code = dec ? Number(dec) : parseInt(hex, 16);
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+});
+
 /** Posts on X end with a link to themselves, which is no use in a file name. */
-export function cleanTitle(raw: string): string {
+export function cleanTitle(title: string): string {
+  const raw = readHtmlCodes(title);
   return raw.replace(/(\s*https?:\/\/t\.co\/\w+)+\s*$/i, '').replace(/\s+-\s*$/, '').trim() || raw;
 }
 
