@@ -72,6 +72,16 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
+### Android 0.4, 28 December 2026
+
+New:
+
+- Share a link to Stash from YouTube, Instagram or X. It saves without opening the app, with your usual quality and the default subfolder
+- "Ask each time" in Profile opens the save screen for shared links instead
+- Saving goes on in the background, with progress and Cancel in a notification
+- Several links can wait in a queue. They are saved one at a time, and the queue is kept after a restart
+- Links that could not be saved stay in the list with the reason, to try again or remove
+
 ### Android 0.3.5 and web app, 28 December 2026
 
 Fixed:
@@ -151,12 +161,11 @@ Fixed:
 
 For the Android app, in this order:
 
-1. Share a link to Stash from another app, with a queue that keeps saving in the background
-2. Pick up a copied link when Stash opens
-3. "Update downloader now", and one automatic retry after an update
-4. Updates to Stash from inside the app
-5. Move, rename and delete videos, and write notes
-6. Continue a video where you stopped
+1. Pick up a copied link when Stash opens
+2. "Update downloader now", and one automatic retry after an update
+3. Updates to Stash from inside the app
+4. Move, rename and delete videos, and write notes
+5. Continue a video where you stopped
 
 Later, for both: selecting several videos at once.
 
@@ -167,6 +176,7 @@ Known limits:
 - Sites change often. If saving fails, update yt-dlp (`brew upgrade yt-dlp`). The Android app does this by itself.
 - X sometimes refuses downloads for a while. Try again later.
 - iPhones cannot install the app.
+- Some phone brands stop apps in the background to save battery. If saving stops, allow background use for Stash in the phone's battery settings. The queue goes on when Stash is opened.
 
 ## Branches
 

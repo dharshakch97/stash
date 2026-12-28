@@ -20,12 +20,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.util.concurrent.locks.ReentrantReadWriteLock
 
 private const val PICK_FOLDER = 4310
-private const val PROCESS = "stash"
+private const val LOOKING = "look-up"
 private const val DAY = 24 * 60 * 60 * 1000L
 
 class StashError(message: String, cause: Throwable? = null) : CodedException("STASH", message, cause)
@@ -37,10 +39,13 @@ class StashDownloaderModule : Module() {
   private val temp get() = File(context.cacheDir, "downloads")
   private var picking: Promise? = null
   private val reading = Semaphore(2)
+  private val inUse = ReentrantReadWriteLock()
 
   override fun definition() = ModuleDefinition {
     Name("StashDownloader")
-    Events("onLine")
+    Events("onLine", "onQueue")
+    OnCreate { Queue.onChange = { try { sendEvent("onQueue") } catch (_: Exception) { } } }
+    OnDestroy { Queue.onChange = null }
 
     // ---------- the folder the owner chose ----------
     AsyncFunction("getFolder") Coroutine { -> withContext(Dispatchers.IO) { chosenTree()?.let { shownName(it) } } }
@@ -80,12 +85,25 @@ class StashDownloaderModule : Module() {
     AsyncFunction("prepare") Coroutine { -> withContext(Dispatchers.IO) { prepare() } }
 
     AsyncFunction("run") Coroutine { args: List<String>, url: String ->
-      withContext(Dispatchers.IO) { ytdlp(args, url) { _, _, line -> sendEvent("onLine", mapOf("line" to line)) } }
+      withContext(Dispatchers.IO) { ytdlp(args, url, Queue.SAVING) { _, _, line -> sendEvent("onLine", mapOf("line" to line)) } }
     }
     // The answer is one very long line, so it is not sent as events.
-    AsyncFunction("lookUp") Coroutine { args: List<String>, url: String -> withContext(Dispatchers.IO) { ytdlp(args, url, null) } }
+    AsyncFunction("lookUp") Coroutine { args: List<String>, url: String, queued: Boolean ->
+      withContext(Dispatchers.IO) { ytdlp(args, url, if (queued) Queue.SAVING else LOOKING, null) }
+    }
 
-    Function("cancel") { YoutubeDL.getInstance().destroyProcessById(PROCESS); Unit }
+    Function("cancelLookUp") { YoutubeDL.getInstance().destroyProcessById(LOOKING); Unit }
+
+    // ---------- the queue ----------
+    Function("queue") { Queue.json(context) }
+    Function("queueAdd") { item: String -> Queue.add(context, JSONObject(item)) }
+    Function("queueUpdate") { id: String, change: String -> Queue.update(context, id, JSONObject(change)) }
+    Function("queueRemove") { id: String -> Queue.remove(context, id) }
+    Function("queueStart") { SaveService.start(context) }
+    Function("showProgress") { id: String, title: String, text: String, percent: Int -> Notices.show(context, SaveService.SAVING_ID, Notices.saving(context, id, title, text, percent)) }
+    Function("showFinished") { id: String, title: String, text: String -> Notices.finished(context, id, title, text) }
+    // A link shared while "Ask each time" is chosen. Given out once.
+    Function("takeShared") { prefs.getString("shared", null).also { if (it != null) prefs.edit().remove("shared").apply() } }
 
     AsyncFunction("newTemp") Coroutine { -> withContext(Dispatchers.IO) { temp.deleteRecursively(); temp.mkdirs(); temp.absolutePath } }
     AsyncFunction("clearTemp") Coroutine { -> withContext(Dispatchers.IO) { temp.deleteRecursively(); Unit } }
@@ -113,24 +131,28 @@ class StashDownloaderModule : Module() {
     } catch (e: Exception) {
       throw StashError("The downloader could not start on this phone.", e)
     }
-    if (System.currentTimeMillis() - prefs.getLong("updated", 0) > DAY) {
+    // Never replace yt-dlp while it is running.
+    if (System.currentTimeMillis() - prefs.getLong("updated", 0) > DAY && inUse.writeLock().tryLock()) {
       try {
         ytdlp.updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
         prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
-      } catch (_: Exception) { /* offline: keep the version it has */ }
+      } catch (_: Exception) { /* offline: keep the version it has */ } finally { inUse.writeLock().unlock() }
     }
     return ytdlp.version(context) ?: "built in"
   }
 
-  private fun ytdlp(args: List<String>, url: String, onLine: ((Float, Long, String) -> Unit)?): String {
+  private fun ytdlp(args: List<String>, url: String, process: String, onLine: ((Float, Long, String) -> Unit)?): String {
     // "--" ends the options, so a link can never be read as one.
     val request = YoutubeDLRequest(url).addCommands(args + "--")
+    inUse.readLock().lock()
     try {
-      return YoutubeDL.getInstance().execute(request, PROCESS, false, onLine).out
+      return YoutubeDL.getInstance().execute(request, process, false, onLine).out
     } catch (e: YoutubeDL.CanceledException) {
       throw StashError("CANCELLED")
     } catch (e: Exception) {
       throw StashError(e.message ?: "yt-dlp stopped.", e)
+    } finally {
+      inUse.readLock().unlock()
     }
   }
 

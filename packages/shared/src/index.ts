@@ -163,3 +163,9 @@ export interface Settings {
 }
 
 export interface Health { ytdlp: string | null; ffmpeg: boolean }
+
+/** Finds the link in text shared from another app, such as "Look at this! https://youtu.be/... #fun". */
+export function findLink(text: string): LinkMatch {
+  const links = (text.match(/https?:\/\/[^\s<>"]+/gi) ?? []).map((l) => matchLink(l.replace(/[).,!?;:'\]]+$/, '')));
+  return links.find((l) => l.ok) ?? links.find((l) => l.app) ?? links[0] ?? matchLink(text);
+}

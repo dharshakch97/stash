@@ -3,18 +3,20 @@ import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-gr
 import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
 import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
 import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
-import { APPS, matchLink, type AppId } from '@stash/shared';
+import { APPS, findLink, type AppId } from '@stash/shared';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
 import { formatSize, plural, useAbout, useLibrary, type Library, type Video } from './library';
 import { Menu } from './Menu';
 import { Profile } from './Profile';
 import type { Link } from './save';
+import { QueueList } from './QueueList';
+import { add, resume } from './queue';
 import { Save } from './SaveScreen';
 import { SoundPlayer } from './SoundPlayer';
 import { APP_LOOK, AppFill, Button, C, field, FONT, Icon, IconButton, LinkButton, T } from './ui';
@@ -50,6 +52,28 @@ function Main() {
     return () => sub.remove();
   }, [menu, query, screen, stack]);
 
+  // On opening, go on with links left in the queue, and open one shared while "Ask each time" is chosen.
+  useEffect(() => {
+    if (!root) return;
+    const check = () => {
+      resume();
+      const text = Stash.takeShared();
+      if (!text) return;
+      const link = findLink(text);
+      setMenu(false); setQuery(null);
+      if (link.ok) { setUrl(link.url); setStack([HOME, { name: 'save', link }]); }
+      else { setStack([HOME]); library.setMessage({ text: link.reason, bad: true }); }
+    };
+    check();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    // Android 13 and newer hide progress unless this is allowed. Asked once.
+    if (Number(Platform.Version) >= 33 && !Stash.getSetting('askedNotifications')) {
+      Stash.setSetting('askedNotifications', 'yes');
+      PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => {});
+    }
+    return () => sub.remove();
+  }, [root]);
+
   const pick = async () => {
     try {
       const name = await Stash.pickFolder();
@@ -72,7 +96,7 @@ function Main() {
       <View style={s.ground} importantForAccessibility={menu ? 'no-hide-descendants' : 'auto'}>
         <StatusBar style={(screen.name === 'app' || screen.name === 'save') && !menu ? 'light' : 'dark'} />
         {screen.name === 'home' && <Home library={library} bar={bar} url={url} setUrl={setUrl} onLink={(link) => open({ name: 'save', link })} onWatch={watch} />}
-        {screen.name === 'save' && <Save link={screen.link} library={library} onCancel={back} onSave={async (choice) => { back(); if (await library.save(screen.link, choice)) setUrl(''); }} />}
+        {screen.name === 'save' && <Save link={screen.link} library={library} onCancel={back} onSave={(choice) => { back(); setUrl(''); library.setMessage(add(screen.link, choice) ? null : { text: 'This link is already in the queue.', bad: false }); }} />}
         {screen.name === 'app' && <AppPage key={screen.app} library={library} bar={bar} app={screen.app} folder={screen.folder} onFolder={(folder) => setStack([...stack.slice(0, -1), { ...screen, folder }])} onWatch={watch} />}
         {screen.name === 'profile' && <Profile library={library} root={root} onChangeRoot={pick} onBack={back} />}
         {screen.name === 'watch' && <Watch video={screen.video} onBack={back} />}
@@ -118,8 +142,8 @@ const matches = (v: Video, query: string | null) => { const q = query?.trim().to
 
 function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library; bar: Bar; url: string; setUrl: (u: string) => void; onLink: (l: Link) => void; onWatch: (v: Video) => void }) {
   const [view, setView] = useView();
-  const { step, message, setMessage, videos } = library;
-  const link = matchLink(url);
+  const { message, setMessage, videos } = library;
+  const link = findLink(url);
   const app = link.app === 'threads' ? null : link.app;
   const label = link.app === 'threads' ? 'Threads' : APPS.find((a) => a.id === app)?.name ?? 'Link';
   const searching = !!bar.query?.trim();
@@ -136,7 +160,7 @@ function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library
     setUrl(t);
     if (t) setMessage(null);
     // Typing changes one letter at a time. More than that is a paste, so look the video up at once.
-    const pasted = matchLink(t);
+    const pasted = findLink(t);
     clearTimeout(waiting.current);
     // A slow phone can hand over typed letters in groups, so wait until the text stops changing.
     if (pasted.ok && Math.abs(t.length - url.length) !== 1) waiting.current = setTimeout(() => onLink(pasted), 400);
@@ -154,16 +178,10 @@ function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library
               <T kind="heading">Paste a link. Keep the video.</T>
               <View style={[s.paste, { borderColor: app ? APP_LOOK[app].line : '#9aa6b5' }]}>
                 {app ? <AppFill app={app} style={s.pasteApp}><T kind="bold" style={{ color: '#fff' }}>{label}</T></AppFill> : <View style={[s.pasteApp, { backgroundColor: C.line }]}><T kind="bold">{label}</T></View>}
-                <TextInput style={s.pasteInput} accessibilityLabel="Video link" placeholder="Paste a link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} editable={!step} onChangeText={change} />
+                <TextInput style={s.pasteInput} accessibilityLabel="Video link" placeholder="Paste a link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} onChangeText={change} />
               </View>
-              {step
-                ? <View style={s.progress}>
-                    <T kind="bold">{step.text}{step.percent === null ? '' : `, ${step.percent}%`}</T>
-                    <View style={s.track}>{app && <AppFill app={app} style={{ height: 8, width: `${step.percent ?? 0}%` }} />}</View>
-                    <T kind="quiet">Keep Stash open until it finishes.</T>
-                    <LinkButton label="Cancel" onPress={() => Stash.cancel()} />
-                  </View>
-                : <Button label="Save video" app={app ?? undefined} onPress={save} />}
+              <Button label="Save video" app={app ?? undefined} onPress={save} />
+              <QueueList />
               {message && <T kind={message.bad ? 'error' : 'semi'} accessibilityLiveRegion="polite">{message.text}</T>}
             </>}
             <View style={s.sectionHead}><T kind="heading" style={{ flex: 1 }}>{searching ? 'Search results' : 'Recently saved'}</T><ViewSwitch view={view} onChange={setView} /></View>
@@ -233,8 +251,6 @@ const s = StyleSheet.create({
   paste: { flexDirection: 'row', borderWidth: 3, borderRadius: 16, backgroundColor: C.card, overflow: 'hidden' },
   pasteApp: { minWidth: 72, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   pasteInput: { flex: 1, minHeight: 52, paddingHorizontal: 12, fontFamily: FONT.text, fontSize: 16, color: C.ink },
-  progress: { padding: 16, gap: 8, borderRadius: 14, backgroundColor: C.card },
-  track: { height: 8, borderRadius: 4, backgroundColor: C.line, overflow: 'hidden' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
   appTitle: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 14 },
   appName: { fontFamily: FONT.brand, fontSize: 34, lineHeight: 40, color: '#fff' },
