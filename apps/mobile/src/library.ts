@@ -2,18 +2,17 @@ import { APPS, type AppId } from '@stash/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import Stash, { type About, type SavedFile } from '../modules/stash-downloader/src';
-import { saveVideo, type Choice, type Link, type Step } from './save';
+import { onSaved } from './queue';
 
 export interface Video extends SavedFile { id: AppId; title: string; type: string; isAudio: boolean }
 export interface AppFolders { id: AppId; name: string; defaults: string[]; folders: string[] }
 
 export type Library = ReturnType<typeof useLibrary>;
 
-/** The videos in the chosen folder, and the one download that may be running. Lives above the screens, so moving around does not stop it. */
+/** The videos in the chosen folder, and the last message about them. */
 export function useLibrary(root: string | null | undefined) {
   const [videos, setVideos] = useState<Video[]>([]);
   const [apps, setApps] = useState<AppFolders[]>(APPS.map((a) => ({ ...a, folders: a.defaults })));
-  const [step, setStep] = useState<Step | null>(null);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -37,23 +36,11 @@ export function useLibrary(root: string | null | undefined) {
     void refresh();
     // Files may have been changed in another app.
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void refresh(); });
-    return () => sub.remove();
+    const saved = onSaved(() => { setMessage({ text: 'Saved. It is in the list below.', bad: false }); void refresh(); });
+    return () => { sub.remove(); saved(); };
   }, [root, refresh]);
 
-  const save = async (link: Link, choice: Choice) => {
-    setMessage(null);
-    try {
-      await saveVideo(link, choice, setStep);
-      setMessage({ text: 'Saved. It is in the list below.', bad: false });
-      await refresh();
-      return true;
-    } catch (e) {
-      setMessage({ text: (e as Error).message, bad: true });
-      return false;
-    } finally { setStep(null); }
-  };
-
-  return { videos, apps, step, message, setMessage, refresh, save };
+  return { videos, apps, message, setMessage, refresh };
 }
 
 const known = new Map<string, About>();

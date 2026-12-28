@@ -4,11 +4,9 @@ import { AccessibilityInfo, ActivityIndicator, Animated, Image, Keyboard, Keyboa
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
 import { formatSize, formatTime, type Library } from './library';
+import { usualQuality } from './queue';
 import { lookUp, type Choice, type Link } from './save';
 import { AppFill, Button, C, field, FONT, Icon, T } from './ui';
-
-/** The last quality chosen by hand. */
-export const usualQuality = () => Stash.getSetting('quality') || '1080';
 
 export function Save({ link, library, onCancel, onSave }: { link: Link; library: Library; onCancel: () => void; onSave: (c: Choice) => void }) {
   const { top, bottom } = useSafeAreaInsets();

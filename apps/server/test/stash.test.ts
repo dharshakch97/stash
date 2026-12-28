@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { cleanTitle, explain, extensionOf, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, startQuality } from '@stash/shared';
+import { cleanTitle, explain, extensionOf, findLink, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, startQuality } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
@@ -155,6 +155,17 @@ test('progress counts sound as the last part of a video, but as everything for a
   assert.equal(percentOf('PROG 50 NA 100 none', '1080'), 96);
   assert.equal(percentOf('PROG 50 100 NA none', 'mp3'), 46);
   assert.equal(percentOf('POST', 'mp3'), null);
+});
+
+test('the link is found in text shared from another app', () => {
+  const url = (text: string) => { const l = findLink(text); return l.ok ? l.url : l.app; };
+  assert.equal(url('Watch "A video" on YouTube\nhttps://youtu.be/jNQXAC9IVRw?si=abc'), 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
+  assert.equal(url('Nice (https://x.com/someone/status/2137188842902024231?s=19).'), 'https://x.com/someone/status/2137188842902024231');
+  assert.equal(url('https://example.com and https://www.instagram.com/reel/AbCd123/?igsh=x'), 'https://www.instagram.com/reel/AbCd123/');
+  assert.equal(url('https://example.com https://www.threads.net/@a/post/b'), 'threads');
+  assert.equal(url('https://example.com'), null);
+  assert.equal(url('youtube.com/watch?v=jNQXAC9IVRw'), 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
+  assert.equal(findLink('no link here').ok, false);
 });
 
 test('errors say what to do', () => {

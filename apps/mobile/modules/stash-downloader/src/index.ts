@@ -5,7 +5,7 @@ export interface SavedFile { uri: string; name: string; app: string; folder: str
 export interface Listing { folders: { app: string; name: string }[]; files: SavedFile[] }
 export interface About { duration: number; lines: number; picture: string | null }
 
-declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string }) => void }> {
+declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string }) => void; onQueue: () => void }> {
   /** The name of the chosen folder, or null when none is chosen or it can no longer be used. */
   getFolder(): Promise<string | null>;
   pickFolder(): Promise<string | null>;
@@ -14,8 +14,22 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   /** Runs yt-dlp and returns what it printed. */
   run(args: string[], url: string): Promise<string>;
   /** The same without onLine events, for answers too long to send line by line. */
-  lookUp(args: string[], url: string): Promise<string>;
-  cancel(): void;
+  lookUp(args: string[], url: string, queued: boolean): Promise<string>;
+  cancelLookUp(): void;
+  /** The queue as JSON. It is kept on the phone, and src/queue.ts works through it. */
+  queue(): string;
+  /** False when the same link is already waiting. */
+  queueAdd(item: string): boolean;
+  /** False when the item was cancelled. */
+  queueUpdate(id: string, change: string): boolean;
+  /** Also stops yt-dlp when this is the item being saved. */
+  queueRemove(id: string): void;
+  /** Starts the background service, which runs the StashQueue task. */
+  queueStart(): void;
+  showProgress(id: string, title: string, text: string, percent: number): void;
+  showFinished(id: string, title: string, text: string): void;
+  /** Text shared while "Ask each time" is chosen, once. */
+  takeShared(): string | null;
   /** An empty temporary folder for one download. */
   newTemp(): Promise<string>;
   clearTemp(): Promise<void>;

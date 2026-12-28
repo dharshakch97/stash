@@ -14,11 +14,11 @@ const readable = (app: AppId) => (e: Error): never => {
   throw new Error(explain(e.message.slice(Math.max(0, e.message.indexOf('ERROR'))), app, LOGIN_HELP, UPDATE_HELP));
 };
 
-// Only one yt-dlp runs at a time, so a new lookup waits for a cancelled one to end.
+// The save screen looks up one link at a time, so a new lookup waits for a cancelled one to end.
 let last: Promise<unknown> = Promise.resolve();
 
 /** Asks the site what the video is and which qualities it has. Downloads nothing. */
-export function lookUp(link: Link): { found: Promise<Found>; cancel: () => void } {
+export function lookUp(link: Link, queued = false): { found: Promise<Found>; cancel: () => void } {
   let stopped = false, running = false;
   const check = () => { if (stopped) throw new Error('Stopped.'); };
   const work = async () => {
@@ -26,14 +26,14 @@ export function lookUp(link: Link): { found: Promise<Found>; cancel: () => void 
     await Stash.prepare();
     check();
     running = true;
-    const out = await Stash.lookUp([...COMMON, '-J'], link.url).catch(readable(link.app)).finally(() => { running = false; });
+    const out = await Stash.lookUp([...COMMON, '-J'], link.url, queued).catch(readable(link.app)).finally(() => { running = false; });
     let info;
     try { info = JSON.parse(out.slice(out.indexOf('{'))); } catch { throw new Error('The site sent back something unexpected. Try again.'); }
     return readInfo(info, link);
   };
-  const found = last.then(work);
-  last = found.catch(() => {});
-  return { found, cancel: () => { stopped = true; if (running) Stash.cancel(); } };
+  const found = queued ? work() : last.then(work);
+  if (!queued) last = found.catch(() => {});
+  return { found, cancel: () => { stopped = true; if (running) Stash.cancelLookUp(); } };
 }
 
 /** Downloads one link into Stash/<app>/<folder>/ and returns the new file. */

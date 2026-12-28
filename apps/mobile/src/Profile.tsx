@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
 import { USUAL } from '@stash/shared';
 import { about, formatSize, plural, type Library } from './library';
-import { usualQuality } from './SaveScreen';
+import { useQueue, usualQuality } from './queue';
 import { AppFill, Button, C, Dot, field, Icon, IconButton, LinkButton, T } from './ui';
 
 export function Profile({ library, root, onChangeRoot, onBack }: { library: Library; root: string; onChangeRoot: () => void; onBack: () => void }) {
@@ -14,7 +14,8 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
   const [draft, setDraft] = useState<{ name: string; username: string } | null>(null);
   const [shared, setShared] = useState(() => Stash.getSetting('sharedLinks') || 'usual');
   const [seconds, setSeconds] = useState(0);
-  const { videos, apps, step } = library;
+  const { videos, apps } = library;
+  const { step } = useQueue();
 
   useEffect(() => {
     let stale = false;
@@ -56,7 +57,8 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
         <View style={s.section}>
           <T kind="heading">Links shared to Stash</T>
           <View style={s.choices}>{[['usual', 'Use my usual choice'], ['ask', 'Ask each time']].map(([id, label]) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: shared === id }} onPress={() => { setShared(id); Stash.setSetting('sharedLinks', id); }} style={[s.choice, shared === id && s.chosen]}><T kind="bold" style={{ color: shared === id ? '#fff' : C.ink }}>{label}</T></Pressable>)}</View>
-          <T kind="quiet">Your usual choice is {USUAL.find((q) => q.id === usualQuality())?.label ?? '1080p'}. It changes when you pick another one while saving. Sharing from other apps comes in the next version.</T>
+          <T kind="quiet">Your usual choice is {USUAL.find((q) => q.id === usualQuality())?.label ?? '1080p'}. It changes when you pick another one while saving.</T>
+          <T kind="quiet">In YouTube, Instagram or X, tap Share, then Stash. It saves in the background and shows progress in a notification.</T>
         </View>
         <View style={s.section}>
           <T kind="heading">Where videos are kept</T>
