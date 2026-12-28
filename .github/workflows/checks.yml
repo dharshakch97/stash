@@ -1,0 +1,32 @@
+# Runs on every pull request. The branch rules need it to pass before merging.
+name: Checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix apps/mobile
+      - name: Check types and build the web pages
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: Check the Android app's types
+        run: npm run typecheck --prefix apps/mobile

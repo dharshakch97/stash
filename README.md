@@ -41,7 +41,7 @@ https://github.com/dharshakch97/stash/releases/latest/download/stash.apk
 
 It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, then works like the web app: paste a link, and find your videos by folder or search. Keep the app open while it saves.
 
-To publish a new version, open **Actions > Android APK > Run workflow** on GitHub. The link above always gives the newest one.
+Merging a pull request into `main` publishes a new version, and the link above then gives that one. Merging into a `release/` branch also publishes a version, but only on the releases page: the link does not change. To publish by hand, open **Actions > Android APK > Run workflow** on GitHub.
 
 To build it on a Mac, install Java 17 and the Android SDK, set `JAVA_HOME` and `ANDROID_HOME`, then run `npm install` and `npm run apk` in `apps/mobile`.
 
@@ -155,6 +155,14 @@ Known limits:
 - Sites change often. If saving fails, update yt-dlp (`brew upgrade yt-dlp`). The Android app does this by itself.
 - X sometimes refuses downloads for a while. Try again later.
 - iPhones cannot install the app.
+
+## Branches
+
+`main` and `release/` branches change only through a pull request, and its checks must pass first. They cannot be deleted or force-pushed.
+
+- `feature/<what-it-adds>`, for example `feature/share-to-stash`
+- `fix/<what-was-wrong>`, for example `fix/keyboard-covers-save`
+- `release/<version>`, for example `release/0.3`, to fix a version while `main` moves on
 
 ## How the code is arranged
 
