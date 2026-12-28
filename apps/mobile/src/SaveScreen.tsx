@@ -1,11 +1,11 @@
 import { extensionOf, isAudioChoice, safeName, startQuality, type Found } from '@stash/shared';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash from '../modules/stash-downloader/src';
 import { formatSize, formatTime, type Library } from './library';
 import { lookUp, type Choice, type Link } from './save';
-import { AppFill, Button, C, field, FONT, Icon, LinkButton, T } from './ui';
+import { AppFill, Button, C, field, FONT, Icon, T } from './ui';
 
 /** The last quality chosen by hand. */
 export const usualQuality = () => Stash.getSetting('quality') || '1080';
@@ -61,8 +61,13 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
         <Pressable accessibilityRole="button" onPress={onCancel} style={s.cancel}><T kind="bold" style={{ color: '#fff', textDecorationLine: 'underline' }}>Cancel</T></Pressable>
       </AppFill>
       <ScrollView ref={page} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-        {!found && !error && <View style={s.waiting}><ActivityIndicator color={C.ink} /><T style={{ flex: 1 }} accessibilityLiveRegion="polite">Looking up the video. This can take a few seconds.</T></View>}
-        {!found && !!error && <><T kind="error" accessibilityLiveRegion="polite">{error}</T><LinkButton label="Try again" onPress={() => setAttempt(attempt + 1)} /></>}
+        {!found && <>
+          <View style={s.video}>
+            <View style={s.picture}><AppFill app={link.app} style={s.noPicture}>{error ? <Icon name="close" size={28} colour="#fff" /> : <ActivityIndicator color="#fff" />}</AppFill></View>
+            <View style={{ flex: 1 }} accessibilityLiveRegion="polite"><T kind="bold">{error ? 'Could not look up the video' : 'Looking up the video'}</T><T kind="quiet" numberOfLines={1}>{error ? link.url.replace(/^https?:\/\/(www\.)?/, '') : 'This can take a few seconds.'}</T></View>
+          </View>
+          {error ? <><T kind="error">{error}</T><Button look="dashed" label="Try again" onPress={() => setAttempt(attempt + 1)} /></> : <Outline appName={app.name} />}
+        </>}
         {found && <>
           <View style={s.video}>
             <View style={s.picture}>
@@ -105,12 +110,39 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
   );
 }
 
+/** The shape of the page while the video is looked up, so it fills in instead of jumping. */
+function Outline({ appName }: { appName: string }) {
+  const [fade] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    let stopped = false;
+    let pulse: Animated.CompositeAnimation | undefined;
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => {
+      if (still || stopped) return;
+      const to = (toValue: number) => Animated.timing(fade, { toValue, duration: 750, useNativeDriver: true });
+      pulse = Animated.loop(Animated.sequence([to(0.45), to(1)]));
+      pulse.start();
+    });
+    return () => { stopped = true; pulse?.stop(); };
+  }, [fade]);
+  const box = (key: number, style: StyleProp<ViewStyle>) => <Animated.View key={key} style={[s.blank, style, { opacity: fade }]} />;
+  return (
+    <View style={s.outline} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={s.group}><T kind="bold" style={s.faint}>Name</T>{box(0, null)}</View>
+      <View style={s.group}><T kind="bold" style={s.faint}>Video</T><View style={s.wrap}>{[0, 1, 2, 3].map((n) => box(n, s.half))}</View></View>
+      <View style={s.group}><T kind="bold" style={s.faint}>Audio</T><View style={s.wrap}>{[0, 1].map((n) => box(n, s.half))}</View></View>
+      <View style={s.group}><T kind="bold" style={s.faint}>Subfolder in {appName}</T><View style={s.wrap}>{[92, 84, 140].map((width, n) => box(n, { width }))}</View></View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingBottom: 12 },
   title: { flex: 1, color: '#fff' },
   cancel: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
   page: { padding: 18, gap: 22 },
-  waiting: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  outline: { gap: 22 },
+  blank: { height: 50, borderRadius: 12, backgroundColor: C.ground },
+  faint: { color: C.quiet },
   video: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   picture: { width: 118, height: 66, borderRadius: 10, overflow: 'hidden', backgroundColor: C.line },
   noPicture: { flex: 1, alignItems: 'center', justifyContent: 'center' },

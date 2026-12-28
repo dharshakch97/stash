@@ -158,6 +158,7 @@ test('progress counts sound as the last part of a video, but as everything for a
 });
 
 test('errors say what to do', () => {
+  assert.match(explain("ERROR: [youtube] x: Unable to download API page: [Errno 7] No address associated with hostname", 'youtube', ''), /internet connection/);
   assert.match(explain('ERROR: [Instagram] x: login required', 'instagram', 'Use the profile page.'), /profile page/);
   assert.match(explain("ERROR: [youtube] Sign in to confirm you're not a bot", 'youtube', ''), /not a bot/);
   assert.match(explain('', 'x', ''), /could not be downloaded/);

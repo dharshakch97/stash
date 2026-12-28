@@ -12,7 +12,7 @@ export function explain(stderr: string, app: AppId, loginHelp: string, updateHel
   else if (/http error 404|video unavailable|has been removed|does not exist/.test(l)) help = 'That video was not found. It may have been deleted.';
   else if (/requested format/.test(l)) help = 'That quality is not available. Choose another.';
   else if (/http error 403|unable to extract|nsig|signature/.test(l)) help = `The site refused the download or has changed something. ${updateHelp}`;
-  else if (/getaddrinfo|resolve|timed out|connection|network/.test(l)) help = 'Could not reach the site. Check your internet connection.';
+  else if (/getaddrinfo|associated with hostname|resolve|timed out|connection|network/.test(l)) help = 'Could not reach the site. Check your internet connection.';
   return [help || 'The video could not be downloaded.', line && `(${line.slice(0, 300)})`].filter(Boolean).join(' ');
 }
 
