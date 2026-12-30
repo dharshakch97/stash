@@ -2,10 +2,10 @@ import { extensionOf, isAudioChoice, safeName, startQuality, type Found } from '
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Stash from '../modules/stash-downloader/src';
+import Stash, { messageOf } from '../modules/stash-downloader/src';
 import { formatSize, formatTime, type Library } from './library';
 import { usualQuality } from './queue';
-import { lookUp, type Choice, type Link } from './save';
+import { lookUp, withUpdate, type Choice, type Link } from './save';
 import { AppFill, Button, C, field, FONT, Icon, LinkText, T } from './ui';
 
 export function Save({ link, library, onCancel, onSave }: { link: Link; library: Library; onCancel: () => void; onSave: (c: Choice) => void }) {
@@ -14,6 +14,7 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
   const [usual] = useState(usualQuality);
   const [found, setFound] = useState<Found | null>(null);
   const [error, setError] = useState('');
+  const [updating, setUpdating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [name, setName] = useState('');
   const [quality, setQuality] = useState('');
@@ -23,14 +24,16 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
 
   useEffect(() => {
     let stale = false;
-    setError('');
-    const job = lookUp(link);
-    job.found.then((f) => {
+    setError(''); setUpdating(false);
+    let job = lookUp(link);
+    let first = true;
+    const next = () => { if (first) first = false; else { setUpdating(false); job = lookUp(link); if (stale) job.cancel(); } return job.found; };
+    withUpdate(next, () => { if (!stale) setUpdating(true); }).then((f) => {
       if (stale) return;
       setFound(f); setName(f.title); setQuality(startQuality(f.qualities, usual));
       const last = Stash.getSetting(`folder.${link.app}`);
       setFolder(app.folders.includes(last) ? last : f.folder);
-    }, (e: Error) => { if (!stale) setError(e.message); });
+    }, (e) => { if (!stale) setError(messageOf(e)); });
     return () => { stale = true; job.cancel(); };
   }, [link, attempt]);
 
@@ -62,7 +65,7 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
         {!found && <>
           <View style={s.video}>
             <View style={s.picture}><AppFill app={link.app} style={s.noPicture}>{error ? <Icon name="close" size={28} colour="#fff" /> : <ActivityIndicator color="#fff" />}</AppFill></View>
-            <View style={{ flex: 1 }} accessibilityLiveRegion="polite"><T kind="bold">{error ? 'Could not look up the video' : 'Looking up the video'}</T><T kind="quiet" numberOfLines={1}>{link.url.replace(/^https?:\/\/(www\.)?/, '')}</T></View>
+            <View style={{ flex: 1 }} accessibilityLiveRegion="polite"><T kind="bold">{error ? 'Could not look up the video' : updating ? 'Updating the downloader' : 'Looking up the video'}</T><T kind="quiet" numberOfLines={1}>{link.url.replace(/^https?:\/\/(www\.)?/, '')}</T></View>
           </View>
           {error ? <><T kind="error">{error}</T><Button look="dashed" label="Try again" onPress={() => setAttempt(attempt + 1)} /></> : <Outline appName={app.name} />}
         </>}

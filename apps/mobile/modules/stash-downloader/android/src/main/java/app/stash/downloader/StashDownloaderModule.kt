@@ -9,6 +9,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import android.util.Log
 import android.provider.DocumentsContract.Document
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -26,6 +27,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantReadWriteLock
 
 private const val PICK_FOLDER = 4310
@@ -84,6 +86,8 @@ class StashDownloaderModule : Module() {
     }
 
     // ---------- yt-dlp ----------
+    AsyncFunction("updateDownloader") Coroutine { -> withContext(Dispatchers.IO) { updateNow() } }
+    AsyncFunction("downloaderVersion") Coroutine { -> withContext(Dispatchers.IO) { version() } }
     AsyncFunction("prepare") Coroutine { -> withContext(Dispatchers.IO) { prepare() } }
 
     AsyncFunction("run") Coroutine { args: List<String>, url: String ->
@@ -128,23 +132,49 @@ class StashDownloaderModule : Module() {
     Function("joined") { context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime.toDouble() }
   }
 
-  @Synchronized
-  private fun prepare(): String {
-    val ytdlp = YoutubeDL.getInstance()
+  private fun start() {
     try {
-      ytdlp.init(context)
+      YoutubeDL.getInstance().init(context)
       FFmpeg.getInstance().init(context)
     } catch (e: Exception) {
       throw StashError("The downloader could not start on this phone.", e)
     }
+  }
+
+  @Synchronized
+  private fun prepare() {
+    start()
+    if (System.currentTimeMillis() - prefs.getLong("updated", 0) <= DAY) return
     // Never replace yt-dlp while it is running.
-    if (System.currentTimeMillis() - prefs.getLong("updated", 0) > DAY && inUse.writeLock().tryLock()) {
-      try {
-        ytdlp.updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
-        prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
-      } catch (_: Exception) { /* offline: keep the version it has */ } finally { inUse.writeLock().unlock() }
-    }
-    return ytdlp.version(context) ?: "built in"
+    if (!inUse.writeLock().tryLock()) return
+    try { fetchLatest() } catch (e: Exception) { Log.w("Stash", "yt-dlp was not updated.", e) } finally { inUse.writeLock().unlock() }
+  }
+
+  private fun fetchLatest() {
+    YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+    prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
+  }
+
+  /** Gets the newest yt-dlp now. Waits a little for a look-up to end, but not for a whole download. */
+  @Synchronized
+  private fun updateNow(): String {
+    start()
+    if (!inUse.writeLock().tryLock(20, TimeUnit.SECONDS)) throw StashError("A video is being saved. Update the downloader when it has finished.")
+    try {
+      fetchLatest()
+    } catch (e: Exception) {
+      Log.w("Stash", "yt-dlp was not updated.", e)
+      throw StashError("The downloader could not be updated. Check your internet connection, then try again.", e)
+    } finally { inUse.writeLock().unlock() }
+    return version()
+  }
+
+  private fun version(): String {
+    start()
+    // The library only knows the version after an update. Before that, ask yt-dlp itself.
+    YoutubeDL.getInstance().version(context)?.let { return it }
+    inUse.readLock().lock()
+    try { return YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList<String>()).addOption("--version")).out.trim() } finally { inUse.readLock().unlock() }
   }
 
   private fun ytdlp(args: List<String>, url: String, process: String, onLine: ((Float, Long, String) -> Unit)?): String {

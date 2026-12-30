@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <!-- Android 7.0 does not know the authority that signs GitHub's certificates, so yt-dlp could not be updated there.
+       Newer versions of Android already trust it. Used for GitHub only. -->
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="true">github.com</domain>
+    <domain includeSubdomains="true">githubusercontent.com</domain>
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="@raw/isrg_root_x1" />
+    </trust-anchors>
+  </domain-config>
+</network-security-config>

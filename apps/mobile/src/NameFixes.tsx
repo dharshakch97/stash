@@ -1,7 +1,7 @@
 import { fixedName } from '@stash/shared';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Stash from '../modules/stash-downloader/src';
+import Stash, { messageOf } from '../modules/stash-downloader/src';
 import type { Library } from './library';
 import { Button, C, LinkButton, T } from './ui';
 
@@ -17,7 +17,7 @@ export function NameFixes({ library }: { library: Library }) {
     setBusy(true);
     const problems: string[] = [];
     // One at a time, so two files that want the same name do not clash.
-    for (const { v, to } of fixes) await Stash.rename(v.uri, v.app, v.folder, to).catch((e: Error) => problems.push(e.message));
+    for (const { v, to } of fixes) await Stash.rename(v.uri, v.app, v.folder, to).catch((e) => problems.push(messageOf(e)));
     await library.refresh();
     library.setMessage(problems.length ? { text: problems.join(' '), bad: true } : { text: 'The names are fixed.', bad: false });
     setBusy(false);

@@ -10,7 +10,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Stash from '../modules/stash-downloader/src';
+import Stash, { messageOf } from '../modules/stash-downloader/src';
 import { formatSize, plural, useAbout, useLibrary, type Library, type Video } from './library';
 import { Menu } from './Menu';
 import { NameFixes } from './NameFixes';
@@ -87,7 +87,7 @@ function Main() {
     try {
       const name = await Stash.pickFolder();
       if (name) { setRoot(name); setError(''); await library.refresh(); }
-    } catch (e) { setError((e as Error).message); library.setMessage({ text: (e as Error).message, bad: true }); }
+    } catch (e) { setError(messageOf(e)); library.setMessage({ text: messageOf(e), bad: true }); }
   };
 
   if (root === undefined) return <View style={[s.ground, s.centre]}><ActivityIndicator color={C.ink} /></View>;

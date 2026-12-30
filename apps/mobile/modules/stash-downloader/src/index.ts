@@ -9,8 +9,11 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   /** The name of the chosen folder, or null when none is chosen or it can no longer be used. */
   getFolder(): Promise<string | null>;
   pickFolder(): Promise<string | null>;
-  /** Gets the downloader ready and, once a day, updates yt-dlp. Returns its version. */
-  prepare(): Promise<string>;
+  /** Gets the downloader ready and, once a day, updates yt-dlp. */
+  prepare(): Promise<void>;
+  /** Gets the newest yt-dlp now and returns its version. Fails while a video is being saved. */
+  updateDownloader(): Promise<string>;
+  downloaderVersion(): Promise<string>;
   /** Runs yt-dlp and returns what it printed. */
   run(args: string[], url: string): Promise<string>;
   /** The same without onLine events, for answers too long to send line by line. */
@@ -48,5 +51,8 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   /** When the app was first installed, in milliseconds. */
   joined(): number;
 }
+
+/** What went wrong, without the "Call to function ... has been rejected" that Expo puts before it. */
+export const messageOf = (e: unknown) => (e as Error).message.split('Caused by: ').pop()!.trim();
 
 export default requireNativeModule<StashDownloader>('StashDownloader');

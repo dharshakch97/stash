@@ -1,8 +1,8 @@
 import { extensionOf, findLink, startQuality, type AppId } from '@stash/shared';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import Stash from '../modules/stash-downloader/src';
-import { lookUp, saveVideo, type Choice, type Link, type Step } from './save';
+import Stash, { messageOf } from '../modules/stash-downloader/src';
+import { lookUp, saveVideo, withUpdate, type Choice, type Link, type Step } from './save';
 
 export interface Item {
   id: string;
@@ -111,12 +111,16 @@ async function work() {
     if (!item) return;
     try {
       if (item.tries >= 3) throw new Error('Stash was closed three times while saving this. Try again with Stash open.');
-      await saveOne(item);
+      await withUpdate(
+        // Read again, because the first try may have found the name and quality.
+        () => saveOne({ ...item, ...read().find((i) => i.id === item.id), tries: item.tries }),
+        () => { tell({ step: { text: 'Updating the downloader', percent: null } }); Stash.showProgress(item.id, 'Updating the downloader', 'Then Stash tries again', -1); },
+      );
       Stash.queueRemove(item.id);
       savedWatchers.forEach((w) => w());
     } catch (e) {
       tell({ step: null });
-      const { message } = e as Error;
+      const message = messageOf(e);
       if (!read().some((i) => i.id === item.id)) continue; // cancelled
       if (message === 'Stopped.') { change(item.id, { status: 'waiting' }); return; } // Android ended the background time
       change(item.id, { status: 'failed', error: message });
