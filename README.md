@@ -72,7 +72,19 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
-### Android 0.5, 30 December 2026
+### Android 0.5.9 and web app, 30 December 2026
+
+Fixed:
+
+- Files saved earlier with codes such as `&amp;` in their names: Stash lists them on the home page and offers to rename them. No file is overwritten, and notes are kept
+- The line under "Cancel" and other text links in the Android app was cut off
+
+Better:
+
+- While a video is looked up, the save screen shows its link
+- The web app shows the outline of the save screen too, instead of a spinner
+
+### Android 0.5.8, 30 December 2026
 
 New:
 

@@ -6,7 +6,7 @@ import Stash from '../modules/stash-downloader/src';
 import { formatSize, formatTime, type Library } from './library';
 import { usualQuality } from './queue';
 import { lookUp, type Choice, type Link } from './save';
-import { AppFill, Button, C, field, FONT, Icon, T } from './ui';
+import { AppFill, Button, C, field, FONT, Icon, LinkText, T } from './ui';
 
 export function Save({ link, library, onCancel, onSave }: { link: Link; library: Library; onCancel: () => void; onSave: (c: Choice) => void }) {
   const { top, bottom } = useSafeAreaInsets();
@@ -56,13 +56,13 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.card }}>
       <AppFill app={link.app} style={[s.head, { paddingTop: top + 12 }]}>
         <T kind="heading" style={s.title}>Save from {app.name}</T>
-        <Pressable accessibilityRole="button" onPress={onCancel} style={s.cancel}><T kind="bold" style={{ color: '#fff', textDecorationLine: 'underline' }}>Cancel</T></Pressable>
+        <Pressable accessibilityRole="button" onPress={onCancel} style={s.cancel}><LinkText label="Cancel" colour="#fff" /></Pressable>
       </AppFill>
       <ScrollView ref={page} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         {!found && <>
           <View style={s.video}>
             <View style={s.picture}><AppFill app={link.app} style={s.noPicture}>{error ? <Icon name="close" size={28} colour="#fff" /> : <ActivityIndicator color="#fff" />}</AppFill></View>
-            <View style={{ flex: 1 }} accessibilityLiveRegion="polite"><T kind="bold">{error ? 'Could not look up the video' : 'Looking up the video'}</T><T kind="quiet" numberOfLines={1}>{error ? link.url.replace(/^https?:\/\/(www\.)?/, '') : 'This can take a few seconds.'}</T></View>
+            <View style={{ flex: 1 }} accessibilityLiveRegion="polite"><T kind="bold">{error ? 'Could not look up the video' : 'Looking up the video'}</T><T kind="quiet" numberOfLines={1}>{link.url.replace(/^https?:\/\/(www\.)?/, '')}</T></View>
           </View>
           {error ? <><T kind="error">{error}</T><Button look="dashed" label="Try again" onPress={() => setAttempt(attempt + 1)} /></> : <Outline appName={app.name} />}
         </>}

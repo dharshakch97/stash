@@ -39,6 +39,12 @@ export function cleanTitle(title: string): string {
   return raw.replace(/(\s*https?:\/\/t\.co\/\w+)+\s*$/i, '').replace(/\s+-\s*$/, '').trim() || raw;
 }
 
+/** A better name for a file saved while HTML codes were still left in names, or null when it is fine. */
+export function fixedName(title: string): string | null {
+  const better = safeName(readHtmlCodes(title));
+  return better && better !== safeName(title) ? better : null;
+}
+
 export type LinkMatch =
   | { ok: true; app: AppId; url: string; folder: string }
   | { ok: false; app: AppId | 'threads' | null; reason: string };
