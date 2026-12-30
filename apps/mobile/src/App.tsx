@@ -16,7 +16,7 @@ import { Menu } from './Menu';
 import { Profile } from './Profile';
 import type { Link } from './save';
 import { QueueList } from './QueueList';
-import { add, resume } from './queue';
+import { add, addUsual, copiedLink, remember, resume } from './queue';
 import { Save } from './SaveScreen';
 import { SoundPlayer } from './SoundPlayer';
 import { APP_LOOK, AppFill, Button, C, field, FONT, Icon, IconButton, LinkButton, T } from './ui';
@@ -52,26 +52,34 @@ function Main() {
     return () => sub.remove();
   }, [menu, query, screen, stack]);
 
-  // On opening, go on with links left in the queue, and open one shared while "Ask each time" is chosen.
+  // On opening, go on with links left in the queue, then take a link that was shared or copied.
   useEffect(() => {
     if (!root) return;
     const check = () => {
       resume();
+      const ask = (link: Link) => { remember(link.url); setMenu(false); setQuery(null); setUrl(link.url); setStack([HOME, { name: 'save', link }]); };
       const text = Stash.takeShared();
-      if (!text) return;
-      const link = findLink(text);
-      setMenu(false); setQuery(null);
-      if (link.ok) { setUrl(link.url); setStack([HOME, { name: 'save', link }]); }
-      else { setStack([HOME]); library.setMessage({ text: link.reason, bad: true }); }
+      if (text) {
+        const link = findLink(text);
+        if (link.ok) return ask(link);
+        setMenu(false); setQuery(null); setStack([HOME]);
+        return library.setMessage({ text: link.reason, bad: true });
+      }
+      const copied = copiedLink();
+      if (!copied) return;
+      if (Stash.getSetting('sharedLinks') === 'ask') return ask(copied);
+      addUsual(copied);
     };
     check();
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    // Android lets Stash see what was copied only once its window has the focus, which is a moment after it opens.
+    const focus = AppState.addEventListener('focus', check);
     // Android 13 and newer hide progress unless this is allowed. Asked once.
     if (Number(Platform.Version) >= 33 && !Stash.getSetting('askedNotifications')) {
       Stash.setSetting('askedNotifications', 'yes');
       PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => {});
     }
-    return () => sub.remove();
+    return () => { sub.remove(); focus.remove(); };
   }, [root]);
 
   const pick = async () => {
@@ -163,7 +171,7 @@ function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library
     const pasted = findLink(t);
     clearTimeout(waiting.current);
     // A slow phone can hand over typed letters in groups, so wait until the text stops changing.
-    if (pasted.ok && Math.abs(t.length - url.length) !== 1) waiting.current = setTimeout(() => onLink(pasted), 400);
+    if (pasted.ok && Math.abs(t.length - url.length) !== 1) { remember(pasted.url); waiting.current = setTimeout(() => onLink(pasted), 400); }
   };
 
   return (

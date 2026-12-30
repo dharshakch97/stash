@@ -72,6 +72,13 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
+### Android 0.5, 30 December 2026
+
+New:
+
+- When you open Stash after copying a link from YouTube, Instagram or X, it starts saving it. Each copied link is used only once
+- Profile has a setting to turn this off. "Ask each time" now covers copied links too
+
 ### Android 0.4, 28 December 2026
 
 New:
@@ -161,11 +168,10 @@ Fixed:
 
 For the Android app, in this order:
 
-1. Pick up a copied link when Stash opens
-2. "Update downloader now", and one automatic retry after an update
-3. Updates to Stash from inside the app
-4. Move, rename and delete videos, and write notes
-5. Continue a video where you stopped
+1. "Update downloader now", and one automatic retry after an update
+2. Updates to Stash from inside the app
+3. Move, rename and delete videos, and write notes
+4. Continue a video where you stopped
 
 Later, for both: selecting several videos at once.
 
