@@ -92,7 +92,8 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - `ShareActivity` has no page and needs `documentLaunchMode="always"`, or a second share straight after the first is lost.
 - The save screen's look-up may run beside a download, under its own process name. yt-dlp is never replaced while it is running.
 - Sharing, the queue, cancel, resuming after the app was killed and "Ask each time" were tested on virtual Android 16; sharing two links also on Android 7 (28 December 2026).
-- Not built yet: copied links, updating yt-dlp by hand, updates inside the app, notes, move, rename, delete, resuming where you stopped.
+- **Copied links:** read only when Stash's window has the focus. Android blocks reading in the background; do not work around it. `takeCopied()` checks the time of the copy first, because Android 12 and newer show a note on every read. `seenLinks` holds the last 300 links that were copied, pasted, shared or saved, so none is picked up twice. Turned off, the clipboard is not read at all.
+- Not built yet: updating yt-dlp by hand, updates inside the app, notes, move, rename, delete, resuming where you stopped.
 
 ## Writing in the interface
 

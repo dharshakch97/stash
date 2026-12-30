@@ -1,11 +1,13 @@
 package app.stash.downloader
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import com.yausername.ffmpeg.FFmpeg
@@ -116,6 +118,9 @@ class StashDownloaderModule : Module() {
     AsyncFunction("createFolder") Coroutine { app: String, name: String -> withContext(Dispatchers.IO) { createFolder(app, name) } }
     AsyncFunction("about") Coroutine { uri: String, version: String -> withContext(Dispatchers.IO) { reading.withPermit { about(uri, version) } } }
 
+    // Text with a link that was copied since the last call. Android only allows this while Stash is in front.
+    Function("takeCopied") { copied() }
+
     // ---------- small settings: name, username, chosen view ----------
     Function("getSetting") { key: String -> prefs.getString("setting.$key", "") }
     Function("setSetting") { key: String, value: String -> prefs.edit().putString("setting.$key", value).apply() }
@@ -154,6 +159,20 @@ class StashDownloaderModule : Module() {
     } finally {
       inUse.readLock().unlock()
     }
+  }
+
+  private fun copied(): String? {
+    if (appContext.currentActivity?.hasWindowFocus() != true) return null
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    // Android tells people when an app reads what they copied, so look at the description first and read each copy once.
+    val about = clipboard.primaryClipDescription ?: return null
+    if (!about.hasMimeType("text/*")) return null
+    if (Build.VERSION.SDK_INT >= 26) {
+      if (about.timestamp == prefs.getLong("copiedAt", 0)) return null
+      prefs.edit().putLong("copiedAt", about.timestamp).apply()
+    }
+    val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return null
+    return text.take(5000).takeIf { it.contains("http://", true) || it.contains("https://", true) }
   }
 
   private fun chosenTree(): Uri? {

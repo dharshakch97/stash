@@ -13,6 +13,7 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
   const [username, setUsername] = useState(() => Stash.getSetting('username'));
   const [draft, setDraft] = useState<{ name: string; username: string } | null>(null);
   const [shared, setShared] = useState(() => Stash.getSetting('sharedLinks') || 'usual');
+  const [copied, setCopied] = useState(() => Stash.getSetting('copiedLinks') || 'on');
   const [seconds, setSeconds] = useState(0);
   const { videos, apps } = library;
   const { step } = useQueue();
@@ -55,10 +56,13 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
           <View style={s.table}>{stats.map((a) => <View key={a.id} style={s.line}><Dot app={a.id} size={16} /><T kind="bold" style={{ flex: 1 }}>{a.name}</T><T>{plural(a.count, 'video')}</T><T style={s.size}>{formatSize(a.size)}</T></View>)}</View>
         </View>
         <View style={s.section}>
-          <T kind="heading">Links shared to Stash</T>
-          <View style={s.choices}>{[['usual', 'Use my usual choice'], ['ask', 'Ask each time']].map(([id, label]) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: shared === id }} onPress={() => { setShared(id); Stash.setSetting('sharedLinks', id); }} style={[s.choice, shared === id && s.chosen]}><T kind="bold" style={{ color: shared === id ? '#fff' : C.ink }}>{label}</T></Pressable>)}</View>
+          <T kind="heading">Shared and copied links</T>
+          <Choices value={shared} options={[['usual', 'Use my usual choice'], ['ask', 'Ask each time']]} onPick={(id) => { setShared(id); Stash.setSetting('sharedLinks', id); }} />
           <T kind="quiet">Your usual choice is {USUAL.find((q) => q.id === usualQuality())?.label ?? '1080p'}. It changes when you pick another one while saving.</T>
           <T kind="quiet">In YouTube, Instagram or X, tap Share, then Stash. It saves in the background and shows progress in a notification.</T>
+          <T kind="bold">When Stash opens and you have copied a link</T>
+          <Choices value={copied} options={[['on', 'Save it'], ['off', 'Do nothing']]} onPick={(id) => { setCopied(id); Stash.setSetting('copiedLinks', id); }} />
+          <T kind="quiet">Each copied link is used only once. Other things you copy are ignored and never kept. Android may show a note when Stash checks.</T>
         </View>
         <View style={s.section}>
           <T kind="heading">Where videos are kept</T>
@@ -68,6 +72,10 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
       </ScrollView>
     </View>
   );
+}
+
+function Choices({ value, options, onPick }: { value: string; options: [string, string][]; onPick: (id: string) => void }) {
+  return <View style={s.choices}>{options.map(([id, label]) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: value === id }} onPress={() => onPick(id)} style={[s.choice, value === id && s.chosen]}><T kind="bold" style={{ color: value === id ? '#fff' : C.ink }}>{label}</T></Pressable>)}</View>;
 }
 
 const s = StyleSheet.create({

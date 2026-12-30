@@ -30,6 +30,8 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   showFinished(id: string, title: string, text: string): void;
   /** Text shared while "Ask each time" is chosen, once. */
   takeShared(): string | null;
+  /** Text with a link copied since the last call. Null when Stash is not in front. */
+  takeCopied(): string | null;
   /** An empty temporary folder for one download. */
   newTemp(): Promise<string>;
   clearTemp(): Promise<void>;

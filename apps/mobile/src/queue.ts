@@ -16,6 +16,8 @@ export interface Item {
   quality?: string;
   folder?: string;
   error?: string;
+  /** Picked up from what was copied, so the list says why it is there. */
+  copied?: boolean;
 }
 export interface Queue { items: Item[]; step: Step | null }
 
@@ -31,6 +33,24 @@ export const useQueue = () => useSyncExternalStore((w) => { watchers.add(w); ret
 const savedWatchers = new Set<() => void>();
 /** Calls back when a file has been saved while the app is running. */
 export const onSaved = (w: () => void) => { savedWatchers.add(w); return () => { savedWatchers.delete(w); }; };
+
+// Links that were shared, pasted or copied before, so a copied link is never picked up twice.
+const seen = (): string[] => { try { return JSON.parse(Stash.getSetting('seenLinks') || '[]'); } catch { return []; } };
+export function remember(url: string) { Stash.setSetting('seenLinks', JSON.stringify([url, ...seen().filter((u) => u !== url)].slice(0, 300))); }
+
+/** A supported link copied in another app, once. Null when there is none, or this is turned off in Profile. */
+export function copiedLink(): Link | null {
+  if (Stash.getSetting('copiedLinks') === 'off') return null;
+  const text = Stash.takeCopied();
+  const link = text ? findLink(text) : null;
+  if (!link?.ok || seen().includes(link.url)) return null;
+  remember(link.url);
+  // Shared a moment ago, and still in the queue.
+  if (read().some((i) => { const l = findLink(i.text); return l.ok && l.url === link.url; })) return null;
+  return link;
+}
+/** Queues a copied link with the usual quality and the default subfolder, like a shared one. */
+export function addUsual(link: Link) { Stash.queueAdd(JSON.stringify({ text: link.url, app: link.app, copied: true })); Stash.queueStart(); }
 
 /** False when the same link is already waiting. */
 export function add(link: Link, choice: Choice): boolean {
@@ -61,6 +81,7 @@ async function saveOne(item: Item) {
 
   const link = findLink(item.text);
   if (!link.ok) throw new Error(link.reason);
+  remember(link.url);
   keep({ status: 'saving', app: link.app, tries: item.tries + 1, error: '' });
   let { name, quality, folder } = item;
   if (!name || !quality || !folder) {

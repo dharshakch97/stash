@@ -18,6 +18,7 @@ export function QueueList() {
             <T kind="bold" numberOfLines={1} style={{ flex: 1 }}>{nameOf(i)}</T>
             {i.status !== 'failed' && <Pressable accessibilityRole="button" accessibilityLabel={`Cancel ${nameOf(i)}`} onPress={() => remove(i.id)} style={s.cancel}><T kind="bold" style={{ textDecorationLine: 'underline' }}>Cancel</T></Pressable>}
           </View>
+          {i.copied && i.status !== 'failed' && <T kind="quiet">You copied this link.</T>}
           {i.status === 'waiting' && <T kind="quiet">Waiting</T>}
           {i.status === 'saving' && <>
             <T kind="quiet">{step ? `${step.text}${step.percent === null ? '' : `, ${step.percent}%`}` : 'Getting ready'}</T>
