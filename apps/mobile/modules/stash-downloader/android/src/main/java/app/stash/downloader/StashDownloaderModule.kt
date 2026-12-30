@@ -116,6 +116,7 @@ class StashDownloaderModule : Module() {
     }
     AsyncFunction("list") Coroutine { -> withContext(Dispatchers.IO) { list() } }
     AsyncFunction("createFolder") Coroutine { app: String, name: String -> withContext(Dispatchers.IO) { createFolder(app, name) } }
+    AsyncFunction("rename") Coroutine { uri: String, app: String, folder: String, name: String -> withContext(Dispatchers.IO) { rename(Uri.parse(uri), app, folder, name) } }
     AsyncFunction("about") Coroutine { uri: String, version: String -> withContext(Dispatchers.IO) { reading.withPermit { about(uri, version) } } }
 
     // Text with a link that was copied since the last call. Android only allows this while Stash is in front.
@@ -262,6 +263,23 @@ class StashDownloaderModule : Module() {
     val parent = childOrNew(stash(true)!!, app)
     if (child(parent, name) != null) throw StashError("$app already has a subfolder called $name.")
     childOrNew(parent, name)
+  }
+
+  /** Gives a file a new name in the same folder. When the name is taken it adds " (2)", and never overwrites. */
+  private fun rename(file: Uri, app: String, folder: String, name: String) {
+    val parent = stash(false)?.let { child(it, app) }?.let { child(it, folder) } ?: throw StashError("That folder was not found.")
+    val inside = children(parent)
+    val old = inside.firstOrNull { !it.isFolder && it.uri == file } ?: throw StashError("That file is no longer in the folder.")
+    val taken = inside.filter { it !== old }.map { it.name.lowercase() }.toSet()
+    val ending = old.name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+    var wanted = "$name$ending"
+    var n = 2
+    while (wanted.lowercase() in taken) wanted = "$name (${n++})$ending"
+    try {
+      DocumentsContract.renameDocument(resolver, file, wanted)
+    } catch (e: Exception) {
+      throw StashError("${old.name} could not be renamed.", e)
+    }
   }
 
   /** Length, quality and a picture. Read once per file, then kept in the cache. */

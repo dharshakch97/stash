@@ -13,6 +13,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import Stash from '../modules/stash-downloader/src';
 import { formatSize, plural, useAbout, useLibrary, type Library, type Video } from './library';
 import { Menu } from './Menu';
+import { NameFixes } from './NameFixes';
 import { Profile } from './Profile';
 import type { Link } from './save';
 import { QueueList } from './QueueList';
@@ -190,6 +191,7 @@ function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library
               </View>
               <Button label="Save video" app={app ?? undefined} onPress={save} />
               <QueueList />
+              <NameFixes library={library} />
               {message && <T kind={message.bad ? 'error' : 'semi'} accessibilityLiveRegion="polite">{message.text}</T>}
             </>}
             <View style={s.sectionHead}><T kind="heading" style={{ flex: 1 }}>{searching ? 'Search results' : 'Recently saved'}</T><ViewSwitch view={view} onChange={setView} /></View>

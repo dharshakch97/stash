@@ -67,8 +67,13 @@ export function Button({ label, onPress, app, look = 'dark', disabled }: { label
   );
 }
 
+/** Text with a line under it. Android cuts off a normal underline in this font, so the line is a border. */
+export function LinkText({ label, colour = C.ink }: { label: string; colour?: string }) {
+  return <View style={{ alignSelf: 'flex-start', borderBottomWidth: 2, borderBottomColor: colour }}><T kind="bold" style={{ color: colour }}>{label}</T></View>;
+}
+
 export function LinkButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={s.link}><T kind="bold" style={{ textDecorationLine: 'underline' }}>{label}</T></Pressable>;
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={s.link}><LinkText label={label} /></Pressable>;
 }
 
 export const field = StyleSheet.create({

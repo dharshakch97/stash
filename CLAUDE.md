@@ -65,7 +65,8 @@ Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
 - **The folder is the library.** Default: `~/Movies/Stash/<App>/<Subfolder>/<name>.mp4`. `scan()` runs on every library request and updates the database to match the files, never the other way round.
 - **SQLite holds only what a file cannot:** source link, note, watch position, length, jobs, settings. It is in the hidden `.stash` folder inside the library, with thumbnails and unfinished downloads.
 - **Notes follow files moved in Finder** by matching the inode and size, or size and exact modified time when only one file fits (Docker on a Mac changes inodes). Missing files are marked, not deleted from the database.
-- **Never overwrite a video.** Use `freePath()`, which adds " (2)".
+- **Never overwrite a video.** Use `freePath()`, which adds " (2)". `rename()` in the Android module does the same.
+- **HTML codes in titles are read once, before `safeName()`,** so characters such as `<` are still removed. `fixedName()` finds files saved before that, and `NameFixes` in both apps offers to rename them.
 - **Never build a path from user input directly.** Use `safeName()` and `folderPath()`, which refuse anything outside the Stash folder.
 - **yt-dlp runs through `spawn` without a shell**, with `--` before the link. Keep it that way.
 - **One download at a time**, into `.stash/tmp`, then moved into place when complete.
@@ -81,6 +82,7 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - Videos go through Android's folder access (SAF), so there are no file paths, only `content://` addresses. Downloads finish in the app's cache, then are copied to `<chosen folder>/Stash/<App>/<Subfolder>`.
 - Pasting a link only looks it up. Nothing downloads until Save is tapped. The quality id `audio` means M4A (older than MP3, and kept for saved settings).
 - Choices are remembered only when changed by hand: `quality`, `folder.<app>` and `sharedLinks` (`usual` or `ask`) in the module's settings.
+- Text links use `LinkText`. Android cuts off a normal underline in Figtree.
 - `keep()` must give Android the right type (`audio/mpeg` for MP3), or it adds .mp4 to the name.
 - yt-dlp updates itself in the app, at most once a day.
 - `.github/workflows/android-apk.yml` builds, signs and publishes the APK on every merge to `main` or `release/**`, or by hand. Only `main` moves the shared "latest" link. The signing key is in GitHub secrets and in `~/.stash-android` on the owner's Mac. Never commit it, and never replace it: phones refuse updates signed with another key.

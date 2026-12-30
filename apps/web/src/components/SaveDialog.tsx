@@ -55,7 +55,13 @@ export function SaveDialog({ url, app, onClose, onStarted }: { url: string; app:
     <dialog ref={dialog} className="save" aria-labelledby="save-title" onClose={onClose}>
       <div className={`save-head app-${app}`}><h2 id="save-title">Save from {appName}</h2><button className="text-button" onClick={() => dialog.current?.close()}>Cancel</button></div>
       <form className="save-body" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {!preview && !error && <p className="waiting" role="status"><span className="spinner" />Looking up the video. This can take a few seconds.</p>}
+        {!preview && <div className="save-video">
+          <span className={`looking app-${app}`}>{!error && <span className="spinner" />}</span>
+          <div role="status"><strong>{error ? 'Could not look up the video' : 'Looking up the video'}</strong><span className="quiet link">{url.replace(/^https?:\/\/(www\.)?/, '')}</span></div>
+        </div>}
+        {!preview && !error && <div className="outline" aria-hidden="true">
+          {([['Name', 1], ['Video', 4], ['Audio', 2], [`Subfolder in ${appName}`, 3]] as const).map(([title, boxes]) => <div key={title}><span>{title}</span><div className={boxes === 1 ? undefined : 'boxes'}>{Array.from({ length: boxes }, (_, n) => <i key={n} />)}</div></div>)}
+        </div>}
         {error && <div className="problem" role="alert"><span>{error}</span>{!preview && <button type="button" className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button>}</div>}
         {preview && <>
           <div className="save-video">

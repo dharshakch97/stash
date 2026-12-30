@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { APPS, matchLink, type AppId } from '@stash/shared';
 import { Downloads } from '../components/Downloads.tsx';
+import { NameFixes } from '../components/NameFixes.tsx';
 import { SaveDialog } from '../components/SaveDialog.tsx';
 import { useView, VideoList, ViewSwitch } from '../components/VideoList.tsx';
 import { useStore } from '../store.tsx';
@@ -37,6 +38,7 @@ export function Home() {
         {problem && <p className="field-error" role="alert">{problem}</p>}
       </section>
       <Downloads />
+      <NameFixes />
       <section className="recent">
         <div className="section-head"><h2>{q ? 'Search results' : 'Recently saved'}</h2>{all.length > 0 && <ViewSwitch view={view} onChange={setView} />}</div>
         {videos.length > 0 ? <VideoList videos={videos} view={view} showApp />

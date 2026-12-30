@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { AppFill, C, Dot, LinkButton, T } from './ui';
+import { AppFill, C, Dot, LinkButton, LinkText, T } from './ui';
 import { remove, retry, useQueue, type Item } from './queue';
 
 const nameOf = (i: Item) => i.name ?? i.text.match(/https?:\/\/(?:www\.)?(\S+)/)?.[1] ?? i.text;
@@ -16,7 +16,7 @@ export function QueueList() {
           <View style={s.row}>
             {i.app && <Dot app={i.app} />}
             <T kind="bold" numberOfLines={1} style={{ flex: 1 }}>{nameOf(i)}</T>
-            {i.status !== 'failed' && <Pressable accessibilityRole="button" accessibilityLabel={`Cancel ${nameOf(i)}`} onPress={() => remove(i.id)} style={s.cancel}><T kind="bold" style={{ textDecorationLine: 'underline' }}>Cancel</T></Pressable>}
+            {i.status !== 'failed' && <Pressable accessibilityRole="button" accessibilityLabel={`Cancel ${nameOf(i)}`} onPress={() => remove(i.id)} style={s.cancel}><LinkText label="Cancel" /></Pressable>}
           </View>
           {i.copied && i.status !== 'failed' && <T kind="quiet">You copied this link.</T>}
           {i.status === 'waiting' && <T kind="quiet">Waiting</T>}

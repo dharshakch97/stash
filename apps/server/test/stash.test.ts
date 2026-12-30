@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { cleanTitle, explain, extensionOf, findLink, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, startQuality } from '@stash/shared';
+import { cleanTitle, explain, extensionOf, findLink, fixedName, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, startQuality } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
@@ -166,6 +166,29 @@ test('the link is found in text shared from another app', () => {
   assert.equal(url('https://example.com'), null);
   assert.equal(url('youtube.com/watch?v=jNQXAC9IVRw'), 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
   assert.equal(findLink('no link here').ok, false);
+});
+
+test('HTML codes are read before a title becomes a file name', () => {
+  const link = { app: 'x' as const, folder: 'Videos' };
+  const name = (title: string) => readInfo({ title, formats: [] }, link).title;
+  assert.equal(name('Tom &amp; Jerry&#39;s &#x201C;best&#8221;'), 'Tom & Jerry\'s “best”');
+  for (const title of ['a &lt;b&gt; &quot;c&quot;', 'a &#60;b&#62; &#34;c&#34;', 'a &#x3c;b&#x3E; &#x22;c&#x22;']) assert.doesNotMatch(name(title), /[<>"&;]/);
+  assert.doesNotMatch(name('..&#47;..&#x2F;etc'), /\//);
+  assert.equal(fixedName('Nolan &amp; Anirudh'), 'Nolan & Anirudh');
+  for (const fine of ['Nolan & Anirudh', 'AT&T; more', 'plain']) assert.equal(fixedName(fine), null);
+});
+
+test('fixing a name never overwrites a file, and keeps the note', () => {
+  put('X/Videos/A &amp; B.mp4', 'coded'); put('X/Videos/A & B.mp4', 'already there');
+  const find = (title: string) => lib.scan().videos.find((v) => v.app === 'x' && v.title === title)!;
+  const old = find('A &amp; B');
+  lib.updateVideo(old.id, { note: 'keep me', position: 7 });
+  lib.updateVideo(old.id, { title: fixedName(old.title)! });
+  const now = find('A & B (2)');
+  assert.deepEqual([now.id, now.note, now.position], [old.id, 'keep me', 7]);
+  assert.equal(fs.readFileSync(path.join(root, 'X/Videos/A & B.mp4'), 'utf8'), 'already there');
+  assert.equal(fs.readFileSync(path.join(root, 'X/Videos/A & B (2).mp4'), 'utf8'), 'coded');
+  for (const v of [now, find('A & B')]) lib.deleteVideo(v.id);
 });
 
 test('errors say what to do', () => {
