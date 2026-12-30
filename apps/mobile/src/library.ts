@@ -1,7 +1,7 @@
 import { APPS, type AppId } from '@stash/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import Stash, { type About, type SavedFile } from '../modules/stash-downloader/src';
+import Stash, { messageOf, type About, type SavedFile } from '../modules/stash-downloader/src';
 import { onSaved } from './queue';
 
 export interface Video extends SavedFile { id: AppId; title: string; type: string; isAudio: boolean }
@@ -28,7 +28,7 @@ export function useLibrary(root: string | null | undefined) {
         const own = folders.filter((f) => f.app.toLowerCase() === a.name.toLowerCase() && !a.defaults.includes(f.name)).map((f) => f.name);
         return { ...a, folders: [...a.defaults, ...own.sort((x, y) => x.localeCompare(y))] };
       }));
-    } catch (e) { setMessage({ text: (e as Error).message, bad: true }); }
+    } catch (e) { setMessage({ text: messageOf(e), bad: true }); }
   }, []);
 
   useEffect(() => {

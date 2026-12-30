@@ -72,6 +72,18 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
+### Android 0.6, 30 December 2026
+
+New:
+
+- "Update downloader now" in Profile, with the current yt-dlp version
+- When saving or looking up a video fails because the site has changed, Stash updates yt-dlp and tries once more
+
+Fixed:
+
+- On Android 7.0, yt-dlp was never updated, because the phone did not trust GitHub's certificate
+- Some errors began with technical text
+
 ### Android 0.5.9 and web app, 30 December 2026
 
 Fixed:
@@ -180,10 +192,9 @@ Fixed:
 
 For the Android app, in this order:
 
-1. "Update downloader now", and one automatic retry after an update
-2. Updates to Stash from inside the app
-3. Move, rename and delete videos, and write notes
-4. Continue a video where you stopped
+1. Updates to Stash from inside the app
+2. Move, rename and delete videos, and write notes
+3. Continue a video where you stopped
 
 Later, for both: selecting several videos at once.
 

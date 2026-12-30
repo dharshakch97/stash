@@ -84,7 +84,9 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - Choices are remembered only when changed by hand: `quality`, `folder.<app>` and `sharedLinks` (`usual` or `ask`) in the module's settings.
 - Text links use `LinkText`. Android cuts off a normal underline in Figtree.
 - `keep()` must give Android the right type (`audio/mpeg` for MP3), or it adds .mp4 to the name.
-- yt-dlp updates itself in the app, at most once a day.
+- yt-dlp updates itself in the app once a day, from the button in Profile, and when `siteChanged()` recognises an error a newer version may fix. `withUpdate()` then tries once more, never in a loop.
+- `res/xml/stash_network.xml` adds the public ISRG Root X1 certificate for GitHub's addresses only, because Android 7.0 does not have it. Never turn certificate checks off.
+- Show errors from the Kotlin module through `messageOf()`, which removes the text Expo puts in front.
 - `.github/workflows/android-apk.yml` builds, signs and publishes the APK on every merge to `main` or `release/**`, or by hand. Only `main` moves the shared "latest" link. The signing key is in GitHub secrets and in `~/.stash-android` on the owner's Mac. Never commit it, and never replace it: phones refuse updates signed with another key.
 - Tested on virtual Android 7 and 16 phones on 27 December 2026: choosing a folder, YouTube in 1080p, Instagram, playback, cancel. The owner confirmed YouTube, Instagram and X on a real Android 16 phone the same day.
 - **For each release,** add an entry under "Releases and changes" in `README.md` (new, fixed) and update "Coming next". The version is `app.json`'s first two numbers plus the workflow's run number.
@@ -95,7 +97,7 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - The save screen's look-up may run beside a download, under its own process name. yt-dlp is never replaced while it is running.
 - Sharing, the queue, cancel, resuming after the app was killed and "Ask each time" were tested on virtual Android 16; sharing two links also on Android 7 (28 December 2026).
 - **Copied links:** read only when Stash's window has the focus. Android blocks reading in the background; do not work around it. `takeCopied()` checks the time of the copy first, because Android 12 and newer show a note on every read. `seenLinks` holds the last 300 links that were copied, pasted, shared or saved, so none is picked up twice. Turned off, the clipboard is not read at all.
-- Not built yet: updating yt-dlp by hand, updates inside the app, notes, move, rename, delete, resuming where you stopped.
+- Not built yet: updates inside the app, notes, move, rename, delete, resuming where you stopped.
 
 ## Writing in the interface
 

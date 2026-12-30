@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Stash from '../modules/stash-downloader/src';
+import Stash, { messageOf } from '../modules/stash-downloader/src';
 import { USUAL } from '@stash/shared';
 import { about, formatSize, plural, type Library } from './library';
 import { useQueue, usualQuality } from './queue';
@@ -14,9 +14,23 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
   const [draft, setDraft] = useState<{ name: string; username: string } | null>(null);
   const [shared, setShared] = useState(() => Stash.getSetting('sharedLinks') || 'usual');
   const [copied, setCopied] = useState(() => Stash.getSetting('copiedLinks') || 'on');
+  const [version, setVersion] = useState('');
+  const [updating, setUpdating] = useState(false);
+  const [updated, setUpdated] = useState<{ text: string; bad: boolean } | null>(null);
   const [seconds, setSeconds] = useState(0);
   const { videos, apps } = library;
   const { step } = useQueue();
+
+  useEffect(() => { Stash.downloaderVersion().then(setVersion, () => setVersion('not known')); }, []);
+  const update = async () => {
+    setUpdating(true); setUpdated(null);
+    try {
+      const now = await Stash.updateDownloader();
+      setUpdated({ text: now === version ? 'You already have the newest version.' : `Updated to ${now}.`, bad: false });
+      setVersion(now);
+    } catch (e) { setUpdated({ text: messageOf(e), bad: true }); }
+    setUpdating(false);
+  };
 
   useEffect(() => {
     let stale = false;
@@ -68,6 +82,14 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
           <T kind="heading">Where videos are kept</T>
           <View style={s.line}><T style={{ flex: 1 }}>{root.toLowerCase() === 'stash' ? root : `${root} / Stash`}, on this phone</T><LinkButton label="Change" disabled={!!step} onPress={onChangeRoot} /></View>
           <T kind="quiet">Changing this does not move the videos you already have.</T>
+        </View>
+        <View style={s.section}>
+          <T kind="heading">Downloader</T>
+          <T>yt-dlp {version || '…'}</T>
+          <T kind="quiet">This is the part that gets videos from YouTube, Instagram and X. Stash updates it once a day, and when a site has changed. Update it here if saving keeps failing.</T>
+          <Button look="dashed" label={updating ? 'Updating' : 'Update downloader now'} disabled={updating || !!step} onPress={update} />
+          {!!step && !updating && <T kind="quiet">You can update when the current video is saved.</T>}
+          {updated && <T kind={updated.bad ? 'error' : 'semi'} accessibilityLiveRegion="polite">{updated.text}</T>}
         </View>
       </ScrollView>
     </View>

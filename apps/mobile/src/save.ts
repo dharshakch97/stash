@@ -1,17 +1,33 @@
-import { APPS, explain, formatArgs, percentOf, readInfo, safeName, type AppId, type Found } from '@stash/shared';
+import { APPS, explain, formatArgs, percentOf, readInfo, safeName, siteChanged, type AppId, type Found } from '@stash/shared';
 import Stash from '../modules/stash-downloader/src';
 
 const LOGIN_HELP = 'This post needs a login, which this version cannot use yet.';
-const UPDATE_HELP = 'Stash updates its downloader once a day, so try again later.';
+const UPDATE_HELP = 'Stash updated its downloader and tried twice. Try again tomorrow.';
 const COMMON = ['--ignore-config', '--no-playlist', '--playlist-items', '1'];
 
 export interface Step { text: string; percent: number | null }
 export interface Link { app: AppId; url: string; folder: string }
 export interface Choice { name: string; quality: string; folder: string }
 
+/** The site has probably changed, so a newer yt-dlp may help. */
+class SiteChanged extends Error { changed = true; }
+
+/** Runs `job`. When it fails because the site changed, updates yt-dlp and runs it once more. */
+export async function withUpdate<T>(job: () => Promise<T>, onUpdate: () => void): Promise<T> {
+  try { return await job(); } catch (e) {
+    if (!(e as SiteChanged).changed) throw e;
+    onUpdate();
+    // Without a newer version a second try can still work, because sites also refuse now and then.
+    await Stash.updateDownloader().catch(() => {});
+    return job();
+  }
+}
+
 const readable = (app: AppId) => (e: Error): never => {
   if (e.message.includes('CANCELLED')) throw new Error('Stopped.');
-  throw new Error(explain(e.message.slice(Math.max(0, e.message.indexOf('ERROR'))), app, LOGIN_HELP, UPDATE_HELP));
+  const text = e.message.slice(Math.max(0, e.message.indexOf('ERROR')));
+  const Kind = siteChanged(text) ? SiteChanged : Error;
+  throw new Kind(explain(text, app, LOGIN_HELP, UPDATE_HELP));
 };
 
 // The save screen looks up one link at a time, so a new lookup waits for a cancelled one to end.

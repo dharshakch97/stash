@@ -2,7 +2,7 @@ import { APPS, safeName, type AppId } from '@stash/shared';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Stash from '../modules/stash-downloader/src';
+import Stash, { messageOf } from '../modules/stash-downloader/src';
 import type { Library } from './library';
 import { Button, C, Dot, field, IconButton, LinkButton, T } from './ui';
 
@@ -21,7 +21,7 @@ export function Menu({ library, onClose, onOpen }: { library: Library; onClose: 
       await Stash.createFolder(APPS.find((a) => a.id === app)!.name, clean);
       await library.refresh();
       setAdding(false); setName(''); setError('');
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(messageOf(e)); }
   };
 
   return (

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { cleanTitle, explain, extensionOf, findLink, fixedName, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, startQuality } from '@stash/shared';
+import { cleanTitle, explain, extensionOf, findLink, fixedName, formatArgs, matchLink, percentOf, qualitiesFrom, readInfo, safeName, siteChanged, startQuality } from '@stash/shared';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stash-test-'));
 process.env.STASH_DIR = root;
@@ -189,6 +189,13 @@ test('fixing a name never overwrites a file, and keeps the note', () => {
   assert.equal(fs.readFileSync(path.join(root, 'X/Videos/A & B.mp4'), 'utf8'), 'already there');
   assert.equal(fs.readFileSync(path.join(root, 'X/Videos/A & B (2).mp4'), 'utf8'), 'coded');
   for (const v of [now, find('A & B')]) lib.deleteVideo(v.id);
+});
+
+test('only errors that a newer yt-dlp may fix lead to an update', () => {
+  for (const e of ['unable to download video data: HTTP Error 403: Forbidden', '[youtube] x: Unable to extract player response', '[youtube] x: nsig extraction failed', '[X] 1: Requested format is not available', "[Instagram] a: KeyError('items'); please report this issue on https://github.com/yt-dlp/yt-dlp/issues"])
+    assert.equal(siteChanged(`WARNING: old\nERROR: ${e}`), true, e);
+  for (const e of ['[youtube] x: Sign in to confirm you’re not a bot', '[Instagram] a: login required', 'HTTP Error 404: Not Found', '[youtube] x: Private video', '[Errno 7] No address associated with hostname', 'The read operation timed out; please report this issue on x', ''])
+    assert.equal(siteChanged(`ERROR: ${e}`), false, e);
 });
 
 test('errors say what to do', () => {

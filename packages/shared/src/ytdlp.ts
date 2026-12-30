@@ -1,19 +1,41 @@
 import { cleanTitle, safeName, type AppId, type QualityChoice } from './index.ts';
 
+const lastError = (stderr: string) => stderr.split('\n').filter((l) => l.startsWith('ERROR')).pop()?.replace(/^ERROR:\s*/, '').trim() ?? '';
+
+type Problem = 'robot' | 'silent' | 'no-video' | 'login' | 'gone' | 'quality' | 'changed' | 'offline' | 'other';
+// The first match counts.
+const PROBLEMS: [Problem, RegExp][] = [
+  ['robot', /not a bot|sign in to confirm/],
+  ['silent', /unable to obtain file audio codec|does not contain any stream/],
+  ['no-video', /no video|there is no video|unsupported url/],
+  ['login', /login|log in|cookies|private|rate-limit|registered users|not available.*(logged|authentic)/],
+  ['gone', /http error 404|video unavailable|has been removed|does not exist/],
+  ['quality', /requested format/],
+  ['changed', /http error 403|unable to extract|nsig|signature/],
+  ['offline', /getaddrinfo|associated with hostname|resolve|timed out|connection|network/],
+  // yt-dlp says this when it did not understand the site's answer.
+  ['changed', /please report this issue/],
+];
+const problemOf = (line: string): Problem => PROBLEMS.find(([, words]) => words.test(line.toLowerCase()))?.[0] ?? 'other';
+
+/** True when a newer yt-dlp may help, because the site has probably changed. */
+export const siteChanged = (stderr: string) => ['changed', 'quality'].includes(problemOf(lastError(stderr)));
+
 /** Turns yt-dlp's error into something a person can act on. The original text is kept at the end. */
 export function explain(stderr: string, app: AppId, loginHelp: string, updateHelp = 'Update yt-dlp, then try again.'): string {
-  const line = stderr.split('\n').filter((l) => l.startsWith('ERROR')).pop()?.replace(/^ERROR:\s*/, '').trim() ?? '';
-  const l = line.toLowerCase();
-  let help = '';
-  if (/not a bot|sign in to confirm/.test(l)) help = 'YouTube is asking to confirm you are not a bot. Wait a while, then try again.';
-  else if (/unable to obtain file audio codec|does not contain any stream/.test(l)) help = 'This video has no sound to save.';
-  else if (/no video|there is no video|unsupported url/.test(l)) help = 'There is no video at that link.';
-  else if (/login|log in|cookies|private|rate-limit|registered users|not available.*(logged|authentic)/.test(l)) help = app === 'youtube' ? 'This video is private or needs a login.' : loginHelp;
-  else if (/http error 404|video unavailable|has been removed|does not exist/.test(l)) help = 'That video was not found. It may have been deleted.';
-  else if (/requested format/.test(l)) help = 'That quality is not available. Choose another.';
-  else if (/http error 403|unable to extract|nsig|signature/.test(l)) help = `The site refused the download or has changed something. ${updateHelp}`;
-  else if (/getaddrinfo|associated with hostname|resolve|timed out|connection|network/.test(l)) help = 'Could not reach the site. Check your internet connection.';
-  return [help || 'The video could not be downloaded.', line && `(${line.slice(0, 300)})`].filter(Boolean).join(' ');
+  const line = lastError(stderr);
+  const help: Record<Problem, string> = {
+    robot: 'YouTube is asking to confirm you are not a bot. Wait a while, then try again.',
+    silent: 'This video has no sound to save.',
+    'no-video': 'There is no video at that link.',
+    login: app === 'youtube' ? 'This video is private or needs a login.' : loginHelp,
+    gone: 'That video was not found. It may have been deleted.',
+    quality: 'That quality is not available. Choose another.',
+    changed: `The site refused the download or has changed something. ${updateHelp}`,
+    offline: 'Could not reach the site. Check your internet connection.',
+    other: 'The video could not be downloaded.',
+  };
+  return [help[problemOf(line)], line && `(${line.slice(0, 300)})`].filter(Boolean).join(' ');
 }
 
 export function formatArgs(quality: string): string[] {
