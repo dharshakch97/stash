@@ -37,7 +37,7 @@ Needs Node 22.13 or newer, because it uses the built-in `node:sqlite`.
 
 - Never commit to `main`. Use `feature/<what-it-adds>` for new things and `fix/<what-was-wrong>` for bugs, then open a pull request. `release/<version>` is for fixing a version while `main` moves on.
 - GitHub rules protect `main` and `release/**`: a pull request, a passing `checks` job, no force push, no deletion.
-- Merging publishes an APK to phones, so leave merging to the owner. The pull request's title becomes the release note, so write it for someone using the app.
+- Merging a change to `apps/mobile`, `packages/shared` or the release workflow publishes an APK to phones, so leave merging to the owner. The pull request's title becomes the release note, so write it for someone using the app.
 
 ## Upkeep
 
@@ -87,7 +87,7 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - yt-dlp updates itself in the app once a day, from the button in Profile, and when `siteChanged()` recognises an error a newer version may fix. `withUpdate()` then tries once more, never in a loop.
 - `res/xml/stash_network.xml` adds the public ISRG Root X1 certificate for GitHub's addresses only, because Android 7.0 does not have it. Never turn certificate checks off.
 - Show errors from the Kotlin module through `messageOf()`, which removes the text Expo puts in front.
-- `.github/workflows/android-apk.yml` builds, signs and publishes the APK on every merge to `main` or `release/**`, or by hand. Only `main` moves the shared "latest" link. The signing key is in GitHub secrets and in `~/.stash-android` on the owner's Mac. Never commit it, and never replace it: phones refuse updates signed with another key.
+- `.github/workflows/android-apk.yml` builds, signs and publishes the APK when a merge to `main` or `release/**` changes the app, or by hand. `version.json` (versionCode, version, notes, url, sha256) goes beside it in this public repository, so the app reads it without a token. Never put a GitHub token in the app. Only `main` moves the shared "latest" link. The signing key is in GitHub secrets and in `~/.stash-android` on the owner's Mac. Never commit it, and never replace it: phones refuse updates signed with another key.
 - Tested on virtual Android 7 and 16 phones on 27 December 2026: choosing a folder, YouTube in 1080p, Instagram, playback, cancel. The owner confirmed YouTube, Instagram and X on a real Android 16 phone the same day.
 - **For each release,** add an entry under "Releases and changes" in `README.md` (new, fixed) and update "Coming next". The version is `app.json`'s first two numbers plus the workflow's run number.
 - The icon is `apps/web/public/icon.svg`; the PNG files in `apps/mobile/assets` are made from it.
