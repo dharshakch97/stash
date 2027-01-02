@@ -72,6 +72,16 @@ Save videos for your own viewing. They belong to the people who made them.
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
 
+### Android 0.8, 2 January 2027
+
+New, as in the web app:
+
+- Move a video to another subfolder, or to a new one. Rename it, or delete it. No file is ever overwritten
+- Write a note for each video. Search finds words in notes too
+- Videos and audio continue where you stopped
+
+Notes and places follow a file when you move or rename it, also in a file manager. They are kept in the app on the phone, so removing Stash removes them. The videos stay.
+
 ### Android 0.7, 2 January 2027
 
 New:
@@ -198,11 +208,6 @@ Fixed:
 - The first version: save by link, choose the name, quality and subfolder, watch, take notes, move, rename, delete, search and profile
 
 ## Coming next
-
-For the Android app, in this order:
-
-1. Move, rename and delete videos, and write notes
-2. Continue a video where you stopped
 
 Later, for both: selecting several videos at once.
 

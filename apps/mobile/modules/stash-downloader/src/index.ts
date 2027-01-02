@@ -50,8 +50,11 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   /** Copies a finished download into Stash/<app>/<folder>/ and removes the temporary file. Never overwrites. */
   keep(file: string, app: string, folder: string, name: string): Promise<string>;
   list(): Promise<Listing>;
-  /** Keeps the file's ending. Adds " (2)" when the name is taken. */
-  rename(uri: string, app: string, folder: string, name: string): Promise<void>;
+  /** Keeps the file's ending. Adds " (2)" when the name is taken. Returns the new name. */
+  rename(uri: string, app: string, folder: string, name: string): Promise<string>;
+  /** Moves a file to another subfolder of the same app, which is made when needed. Returns its name there. Never overwrites. */
+  move(uri: string, app: string, folder: string, to: string): Promise<string>;
+  remove(uri: string, app: string, folder: string): Promise<void>;
   createFolder(app: string, name: string): Promise<void>;
   /** `version` changes when the file does, so an old picture is not shown. */
   about(uri: string, version: string): Promise<About>;

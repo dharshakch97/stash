@@ -136,6 +136,8 @@ class StashDownloaderModule : Module() {
     AsyncFunction("list") Coroutine { -> withContext(Dispatchers.IO) { list() } }
     AsyncFunction("createFolder") Coroutine { app: String, name: String -> withContext(Dispatchers.IO) { createFolder(app, name) } }
     AsyncFunction("rename") Coroutine { uri: String, app: String, folder: String, name: String -> withContext(Dispatchers.IO) { rename(Uri.parse(uri), app, folder, name) } }
+    AsyncFunction("move") Coroutine { uri: String, app: String, folder: String, to: String -> withContext(Dispatchers.IO) { move(Uri.parse(uri), app, folder, to) } }
+    AsyncFunction("remove") Coroutine { uri: String, app: String, folder: String -> withContext(Dispatchers.IO) { remove(Uri.parse(uri), app, folder) } }
     AsyncFunction("about") Coroutine { uri: String, version: String -> withContext(Dispatchers.IO) { reading.withPermit { about(uri, version) } } }
 
     // Text with a link that was copied since the last call. Android only allows this while Stash is in front.
@@ -310,21 +312,58 @@ class StashDownloaderModule : Module() {
     childOrNew(parent, name)
   }
 
-  /** Gives a file a new name in the same folder. When the name is taken it adds " (2)", and never overwrites. */
-  private fun rename(file: Uri, app: String, folder: String, name: String) {
-    val parent = stash(false)?.let { child(it, app) }?.let { child(it, folder) } ?: throw StashError("That folder was not found.")
-    val inside = children(parent)
-    val old = inside.firstOrNull { !it.isFolder && it.uri == file } ?: throw StashError("That file is no longer in the folder.")
-    val taken = inside.filter { it !== old }.map { it.name.lowercase() }.toSet()
-    val ending = old.name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
-    var wanted = "$name$ending"
+  private fun folderOf(app: String, folder: String): Uri = stash(false)?.let { child(it, app) }?.let { child(it, folder) } ?: throw StashError("That folder was not found.")
+  /** Only files that are really in this folder may be changed. */
+  private fun find(inside: List<Entry>, file: Uri) = inside.firstOrNull { !it.isFolder && it.uri == file } ?: throw StashError("That file is no longer in the folder.")
+  private fun namesIn(entries: List<Entry>) = entries.map { it.name.lowercase() }.toSet()
+
+  /** The name, or the name with " (2)" when it is taken. Keeps the ending. */
+  private fun freeName(title: String, ending: String, taken: Set<String>): String {
+    var wanted = "$title$ending"
     var n = 2
-    while (wanted.lowercase() in taken) wanted = "$name (${n++})$ending"
+    while (wanted.lowercase() in taken) wanted = "$title (${n++})$ending"
+    return wanted
+  }
+  private fun endingOf(name: String) = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+
+  /** Gives a file a new name in the same folder. Never overwrites. */
+  private fun rename(file: Uri, app: String, folder: String, name: String): String {
+    val inside = children(folderOf(app, folder))
+    val old = find(inside, file)
+    val wanted = freeName(name, endingOf(old.name), namesIn(inside.filter { it !== old }))
     try {
-      DocumentsContract.renameDocument(resolver, file, wanted)
+      // Android may choose a slightly different name, so read it back.
+      return nameOf(DocumentsContract.renameDocument(resolver, file, wanted) ?: file)
     } catch (e: Exception) {
       throw StashError("${old.name} could not be renamed.", e)
     }
+  }
+
+  private fun move(file: Uri, app: String, folder: String, to: String): String {
+    val from = folderOf(app, folder)
+    val inside = children(from)
+    val old = find(inside, file)
+    val target = childOrNew(childOrNew(stash(true)!!, app), to)
+    if (target == from) return old.name
+    val there = namesIn(children(target))
+    var moving = file
+    try {
+      // A name taken in the other folder is changed first, because Android does not move onto an existing file.
+      if (old.name.lowercase() in there) {
+        val ending = endingOf(old.name)
+        moving = DocumentsContract.renameDocument(resolver, file, freeName(old.name.removeSuffix(ending), ending, there + namesIn(inside))) ?: file
+      }
+      return nameOf(DocumentsContract.moveDocument(resolver, moving, from, target) ?: throw FileNotFoundException())
+    } catch (e: Exception) {
+      if (moving != file) try { DocumentsContract.renameDocument(resolver, moving, old.name) } catch (_: Exception) { }
+      throw StashError("${old.name} could not be moved.", e)
+    }
+  }
+
+  private fun remove(file: Uri, app: String, folder: String) {
+    val old = find(children(folderOf(app, folder)), file)
+    val gone = try { DocumentsContract.deleteDocument(resolver, file) } catch (e: Exception) { throw StashError("${old.name} could not be deleted.", e) }
+    if (!gone) throw StashError("${old.name} could not be deleted.")
   }
 
   /** Length, quality and a picture. Read once per file, then kept in the cache. */

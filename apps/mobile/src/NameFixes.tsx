@@ -17,7 +17,7 @@ export function NameFixes({ library }: { library: Library }) {
     setBusy(true);
     const problems: string[] = [];
     // One at a time, so two files that want the same name do not clash.
-    for (const { v, to } of fixes) await Stash.rename(v.uri, v.app, v.folder, to).catch((e) => problems.push(messageOf(e)));
+    for (const { v, to } of fixes) await library.rename(v, to).catch((e) => problems.push(messageOf(e)));
     await library.refresh();
     library.setMessage(problems.length ? { text: problems.join(' '), bad: true } : { text: 'The names are fixed.', bad: false });
     setBusy(false);

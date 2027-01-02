@@ -6,12 +6,11 @@ import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
 import { APPS, findLink, type AppId } from '@stash/shared';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Stash, { messageOf } from '../modules/stash-downloader/src';
-import { formatSize, plural, useAbout, useLibrary, type Library, type Video } from './library';
+import { plural, useLibrary, type Library, type Video } from './library';
 import { Menu } from './Menu';
 import { NameFixes } from './NameFixes';
 import { Profile } from './Profile';
@@ -19,10 +18,10 @@ import type { Link } from './save';
 import { QueueList } from './QueueList';
 import { add, addUsual, copiedLink, remember, resume } from './queue';
 import { Save } from './SaveScreen';
-import { SoundPlayer } from './SoundPlayer';
 import { checkSometimes, UpdateCard } from './Update';
 import { APP_LOOK, AppFill, Button, C, field, FONT, Icon, IconButton, LinkButton, T } from './ui';
 import { useView, VideoList, ViewSwitch } from './VideoList';
+import { Watch } from './WatchScreen';
 
 type Screen = { name: 'home' } | { name: 'app'; app: AppId; folder?: string } | { name: 'profile' } | { name: 'save'; link: Link } | { name: 'watch'; video: Video };
 const HOME: Screen = { name: 'home' };
@@ -110,7 +109,7 @@ function Main() {
         {screen.name === 'save' && <Save link={screen.link} library={library} onCancel={back} onSave={(choice) => { back(); setUrl(''); library.setMessage(add(screen.link, choice) ? null : { text: 'This link is already in the queue.', bad: false }); }} />}
         {screen.name === 'app' && <AppPage key={screen.app} library={library} bar={bar} app={screen.app} folder={screen.folder} onFolder={(folder) => setStack([...stack.slice(0, -1), { ...screen, folder }])} onWatch={watch} />}
         {screen.name === 'profile' && <Profile library={library} root={root} onChangeRoot={pick} onBack={back} />}
-        {screen.name === 'watch' && <Watch video={screen.video} onBack={back} />}
+        {screen.name === 'watch' && <Watch video={screen.video} library={library} onChange={(video) => setStack([...stack.slice(0, -1), { name: 'watch', video }])} onBack={back} />}
       </View>
       {menu && <Menu library={library} onClose={() => setMenu(false)} onOpen={(app, folder) => { setMenu(false); setQuery(null); setStack([HOME, { name: 'app', app, folder }]); }} />}
     </View>
@@ -149,7 +148,7 @@ function TopBar({ query, setQuery, onMenu, onProfile, onHome, light = false }: B
   );
 }
 
-const matches = (v: Video, query: string | null) => { const q = query?.trim().toLowerCase(); return !q || `${v.title} ${v.folder}`.toLowerCase().includes(q); };
+const matches = (v: Video, query: string | null) => { const q = query?.trim().toLowerCase(); return !q || `${v.title} ${v.folder} ${v.note}`.toLowerCase().includes(q); };
 
 function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library; bar: Bar; url: string; setUrl: (u: string) => void; onLink: (l: Link) => void; onWatch: (v: Video) => void }) {
   const [view, setView] = useView();
@@ -230,28 +229,6 @@ function AppPage({ library, bar, app, folder, onFolder, onWatch }: { library: Li
   );
 }
 
-function Watch({ video, onBack }: { video: Video; onBack: () => void }) {
-  const { top, bottom } = useSafeAreaInsets();
-  const player = useVideoPlayer({ uri: video.uri }, (p) => p.play());
-  const info = useAbout(video);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const sub = player.addListener('statusChange', ({ status }) => setFailed(status === 'error'));
-    return () => sub.remove();
-  }, [player]);
-  return (
-    <ScrollView style={s.ground} contentContainerStyle={{ paddingBottom: 28 + bottom }}>
-      <View style={[s.top, s.topRow, { paddingTop: top + 10, backgroundColor: C.card }]}><IconButton name="back" label="Back" onPress={onBack} /><T kind="heading" numberOfLines={1} style={{ flex: 1 }}>{video.folder}</T></View>
-      <View style={s.header}>
-        {video.isAudio ? <SoundPlayer player={player} app={video.id} /> : <VideoView style={s.video} player={player} nativeControls contentFit="contain" />}
-        {failed && <T kind="error">This phone cannot play the file. Try another player app.</T>}
-        <T kind="title">{video.title}</T>
-        <T kind="quiet">In {video.app}, {video.folder}. {[formatSize(video.size), video.type, info?.lines ? `${info.lines}p` : ''].filter(Boolean).join(', ')}.</T>
-      </View>
-    </ScrollView>
-  );
-}
-
 const s = StyleSheet.create({
   ground: { flex: 1, backgroundColor: C.ground },
   centre: { alignItems: 'center', justifyContent: 'center' },
@@ -269,5 +246,4 @@ const s = StyleSheet.create({
   appName: { fontFamily: FONT.brand, fontSize: 34, lineHeight: 40, color: '#fff' },
   tabs: { gap: 8, paddingHorizontal: 20, paddingBottom: 18 },
   tab: { minHeight: 46, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 12, borderTopLeftRadius: 4 },
-  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: C.ink },
 });
