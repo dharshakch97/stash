@@ -82,6 +82,10 @@ New, as in the web app:
 
 Notes and places follow a file when you move or rename it, also in a file manager. They are kept in the app on the phone, so removing Stash removes them. The videos stay.
 
+Better:
+
+- The play buttons on the red and black cards of the icon are centred, in both apps
+
 ### Android 0.7, 2 January 2027
 
 New:
