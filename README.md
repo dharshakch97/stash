@@ -84,7 +84,7 @@ Notes and places follow a file when you move or rename it, also in a file manage
 
 Better:
 
-- In the icon, every play button is at the centre of its card and leans with it, and more of the red and black cards shows, in both apps
+- The play buttons on the red and black cards of the icon are centred and lean with their cards, in both apps
 
 ### Android 0.7, 2 January 2027
 
