@@ -74,26 +74,21 @@ Everything that has changed, newest first. The Android version is on the app's [
 
 ### Android 0.8, 2 January 2027
 
-New, as in the web app:
+New:
 
+- Updates from inside the app. When there is a new version, Stash shows "Update available" on the home page and in Profile. It downloads the update, checks it, then Android asks you to confirm. A notification says when it is installed
 - Move a video to another subfolder, or to a new one. Rename it, or delete it. No file is ever overwritten
 - Write a note for each video. Search finds words in notes too
 - Videos and audio continue where you stopped
+
+Install this version from the link once. After that, Stash can update itself.
 
 Notes and places follow a file when you move or rename it, also in a file manager. They are kept in the app on the phone, so removing Stash removes them. The videos stay.
 
 Better:
 
 - The play buttons on the red and black cards of the icon are centred and lean with their cards, in both apps
-
-### Android 0.7, 2 January 2027
-
-New:
-
-- Updates from inside the app. When there is a new version, Stash shows "Update available" on the home page and in Profile. It downloads the update, checks it, then Android asks you to confirm
-- A notification says when the update is installed, and opens Stash
-
-Install this version from the link once. After that, Stash can update itself.
+- The Docker version runs on Node 26
 
 ### Android 0.6, 30 December 2026
 
