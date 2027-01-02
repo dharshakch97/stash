@@ -39,7 +39,7 @@ On an Android phone, version 7 or newer, open this link, then open the downloade
 
 https://github.com/dharshakch97/stash/releases/latest/download/stash.apk
 
-It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, then works like the web app: paste a link, and find your videos by folder or search. Keep the app open while it saves.
+It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, then works like the web app: paste a link, and find your videos by folder or search. It can save in the background, and it tells you when there is a new version. The first time you update, Android asks you to allow Stash to install apps.
 
 Merging a pull request that changes the Android app into `main` publishes a new version, and the link above then gives that one. Merging into a `release/` branch also publishes a version, but only on the releases page: the link does not change. Changes to the web app or the documents do not publish anything. Each version also has a `version.json`, with its number, notes, APK address and checksum, which the app uses to find updates. To publish by hand, open **Actions > Android APK > Run workflow** on GitHub.
 
@@ -71,6 +71,24 @@ Save videos for your own viewing. They belong to the people who made them.
 ## Releases and changes
 
 Everything that has changed, newest first. The Android version is on the app's [releases page](https://github.com/dharshakch97/stash/releases). The web app has no releases: it is always the code in this repository.
+
+### Android 0.8, 2 January 2027
+
+New:
+
+- Updates from inside the app. When there is a new version, Stash shows "Update available" on the home page and in Profile. It downloads the update, checks it, then Android asks you to confirm. A notification says when it is installed
+- Move a video to another subfolder, or to a new one. Rename it, or delete it. No file is ever overwritten
+- Write a note for each video. Search finds words in notes too
+- Videos and audio continue where you stopped
+
+Install this version from the link once. After that, Stash can update itself.
+
+Notes and places follow a file when you move or rename it, also in a file manager. They are kept in the app on the phone, so removing Stash removes them. The videos stay.
+
+Better:
+
+- The play buttons on the red and black cards of the icon are centred and lean with their cards, in both apps
+- The Docker version runs on Node 26
 
 ### Android 0.6, 30 December 2026
 
@@ -189,12 +207,6 @@ Fixed:
 - The first version: save by link, choose the name, quality and subfolder, watch, take notes, move, rename, delete, search and profile
 
 ## Coming next
-
-For the Android app, in this order:
-
-1. Updates to Stash from inside the app
-2. Move, rename and delete videos, and write notes
-3. Continue a video where you stopped
 
 Later, for both: selecting several videos at once.
 

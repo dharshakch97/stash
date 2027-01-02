@@ -3,6 +3,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <application android:networkSecurityConfig="@xml/stash_network">
     <!-- Stash in the share menu of other apps. It has no page of its own, so the other app stays in front.
          Each share opens its own copy, or a second one straight after the first is lost. -->
@@ -22,5 +23,8 @@
     </activity>
     <service android:name=".SaveService" android:exported="false" android:foregroundServiceType="dataSync" />
     <receiver android:name=".CancelReceiver" android:exported="false" />
+    <receiver android:name=".UpdateReceiver" android:exported="false">
+      <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+    </receiver>
   </application>
 </manifest>

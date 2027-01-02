@@ -97,7 +97,13 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - The save screen's look-up may run beside a download, under its own process name. yt-dlp is never replaced while it is running.
 - Sharing, the queue, cancel, resuming after the app was killed and "Ask each time" were tested on virtual Android 16; sharing two links also on Android 7 (28 December 2026).
 - **Copied links:** read only when Stash's window has the focus. Android blocks reading in the background; do not work around it. `takeCopied()` checks the time of the copy first, because Android 12 and newer show a note on every read. `seenLinks` holds the last 300 links that were copied, pasted, shared or saved, so none is picked up twice. Turned off, the clipboard is not read at all.
-- Not built yet: updates inside the app, notes, move, rename, delete, resuming where you stopped.
+- **Updates to Stash:** `Updates.kt` reads `version.json` from the newest GitHub release, downloads the APK over HTTPS, checks the sha256 and hands it to `PackageInstaller`. Only addresses under this repository's releases are accepted. `src/Update.tsx` looks at most every six hours when Stash opens, and again when Update is tapped. Never install during a save.
+- Android's install question can only open while Stash is in front, so `Updates.ask()` shows it when Stash comes back. `UpdateReceiver` shows the notification after the update.
+- To test updating, build two versions whose `RELEASES` points to a local server (10.0.2.2 from a virtual phone). Never commit that. Tested this way on virtual Android 7 and 16 (2 January 2027).
+- **Notes and watch positions** are in `src/marks.ts`, in the app's settings under `marks`. The key is app, folder, name and size. `follow()` finds files moved outside Stash by size and time, only when one file fits. Marks without a file are kept. Rename, move and delete through `library`, never `Stash` directly, so the marks go along.
+- After a move or rename the file has a new address and `expo-video` loads it from the start. `WatchScreen.tsx` ignores its clock until `sourceLoad`, or the saved place is lost.
+- Moving, renaming, deleting, notes and resuming were tested on virtual Android 7 and 16 (2 January 2027).
+- Not built yet: renaming and deleting subfolders, opening the original link, selecting several videos.
 
 ## Writing in the interface
 
@@ -109,4 +115,4 @@ Working and tested with local test videos: preview, naming, quality, subfolders,
 
 **Confirmed by the owner on 27 December 2026:** real YouTube, Instagram and X links download and save to the device. If one fails later, update yt-dlp first (`brew upgrade yt-dlp`), then run `yt-dlp -v "<link>"` in Terminal to see the full error.
 
-Not built: Threads, accounts, selecting several videos at once, phone app.
+Not built: Threads, accounts, selecting several videos at once.

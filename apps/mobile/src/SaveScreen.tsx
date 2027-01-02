@@ -6,7 +6,7 @@ import Stash, { messageOf } from '../modules/stash-downloader/src';
 import { formatSize, formatTime, type Library } from './library';
 import { usualQuality } from './queue';
 import { lookUp, withUpdate, type Choice, type Link } from './save';
-import { AppFill, Button, C, field, FONT, Icon, LinkText, T } from './ui';
+import { AppFill, Button, C, Chip, field, FONT, Icon, LinkText, T } from './ui';
 
 export function Save({ link, library, onCancel, onSave }: { link: Link; library: Library; onCancel: () => void; onSave: (c: Choice) => void }) {
   const { top, bottom } = useSafeAreaInsets();
@@ -97,8 +97,8 @@ export function Save({ link, library, onCancel, onSave }: { link: Link; library:
           <View style={s.group}>
             <T kind="bold">Subfolder in {app.name}</T>
             <View style={s.wrap}>
-              {[...new Set([...app.folders, found.folder])].map((f) => { const on = adding === null && f === folder; return <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { setFolder(f); setAdding(null); setError(''); }} style={[s.chip, on && s.chosen]}><T kind="bold" style={{ color: on ? '#fff' : C.ink }}>{f}</T></Pressable>; })}
-              <Pressable accessibilityRole="button" accessibilityState={{ selected: adding !== null }} onPress={() => setAdding(adding ?? '')} style={[s.chip, s.dashed, adding !== null && s.chosen]}><T kind="bold" style={{ color: adding === null ? C.ink : '#fff' }}>New subfolder</T></Pressable>
+              {[...new Set([...app.folders, found.folder])].map((f) => { const on = adding === null && f === folder; return <Chip key={f} label={f} on={on} onPress={() => { setFolder(f); setAdding(null); setError(''); }} />; })}
+              <Chip label="New subfolder" look="dashed" on={adding !== null} onPress={() => setAdding(adding ?? '')} />
             </View>
             {adding !== null && <TextInput autoFocus style={field} accessibilityLabel="Folder name" placeholder="For example, Recipes" placeholderTextColor="#5d6776" value={adding} onChangeText={(t) => { setAdding(t); setError(''); }} />}
           </View>
@@ -153,7 +153,6 @@ const s = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, borderWidth: 2, borderColor: C.edge, borderRadius: 12, backgroundColor: C.card },
   half: { flexBasis: '46%', flexGrow: 1, maxWidth: '49%' },
-  dashed: { borderStyle: 'dashed', borderColor: '#6b7686' },
   chosen: { backgroundColor: C.ink, borderColor: C.ink },
   path: { padding: 14, borderRadius: 12, backgroundColor: C.ground },
   foot: { paddingHorizontal: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line },

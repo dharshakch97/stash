@@ -13,9 +13,9 @@
     "@fastify/static": "^11.0.0",
     "@stash/shared": "*",
     "fastify": "^5.12.10",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.17"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5"
+    "@types/node": "^26.6.12"
   }
 }

@@ -2,9 +2,10 @@ import { APPS, type AppId } from '@stash/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import Stash, { messageOf, type About, type SavedFile } from '../modules/stash-downloader/src';
+import { carry, follow, forget, mark, noteOf } from './marks';
 import { onSaved } from './queue';
 
-export interface Video extends SavedFile { id: AppId; title: string; type: string; isAudio: boolean }
+export interface Video extends SavedFile { id: AppId; title: string; type: string; isAudio: boolean; note: string }
 export interface AppFolders { id: AppId; name: string; defaults: string[]; folders: string[] }
 
 export type Library = ReturnType<typeof useLibrary>;
@@ -18,17 +19,20 @@ export function useLibrary(root: string | null | undefined) {
   const refresh = useCallback(async () => {
     try {
       const { files, folders } = await Stash.list();
-      setVideos(files.flatMap((f) => {
+      follow(files);
+      const all = files.flatMap((f) => {
         const app = APPS.find((a) => a.name.toLowerCase() === f.app.toLowerCase());
         const dot = f.name.lastIndexOf('.');
         const type = f.name.slice(dot + 1).toUpperCase();
-        return app ? [{ ...f, id: app.id, title: f.name.slice(0, dot), type, isAudio: type === 'MP3' || type === 'M4A' }] : [];
-      }));
+        return app ? [{ ...f, id: app.id, title: f.name.slice(0, dot), type, isAudio: type === 'MP3' || type === 'M4A', note: noteOf(f) }] : [];
+      });
+      setVideos(all);
       setApps(APPS.map((a) => {
         const own = folders.filter((f) => f.app.toLowerCase() === a.name.toLowerCase() && !a.defaults.includes(f.name)).map((f) => f.name);
         return { ...a, folders: [...a.defaults, ...own.sort((x, y) => x.localeCompare(y))] };
       }));
-    } catch (e) { setMessage({ text: messageOf(e), bad: true }); }
+      return all;
+    } catch (e) { setMessage({ text: messageOf(e), bad: true }); return []; }
   }, []);
 
   useEffect(() => {
@@ -40,7 +44,19 @@ export function useLibrary(root: string | null | undefined) {
     return () => { sub.remove(); saved(); };
   }, [root, refresh]);
 
-  return { videos, apps, message, setMessage, refresh };
+  /** After a change, the same video with its new name, folder and address. */
+  const changed = async (from: Video, folder: string, name: string): Promise<Video> => {
+    carry(from, { ...from, folder, name });
+    const now = (await refresh()).find((v) => v.app === from.app && v.folder === folder && v.name === name);
+    if (!now) throw new Error('The file was changed, but it could not be found again. Go back and open it from the list.');
+    return now;
+  };
+  const rename = async (v: Video, title: string) => changed(v, v.folder, await Stash.rename(v.uri, v.app, v.folder, title));
+  const move = async (v: Video, folder: string) => changed(v, folder, await Stash.move(v.uri, v.app, v.folder, folder));
+  const remove = async (v: Video) => { await Stash.remove(v.uri, v.app, v.folder); forget(v); await refresh(); };
+  const setNote = (v: Video, note: string) => { mark(v, { note }); setVideos((all) => all.map((o) => (o.uri === v.uri ? { ...o, note } : o))); };
+
+  return { videos, apps, message, setMessage, refresh, rename, move, remove, setNote };
 }
 
 const known = new Map<string, About>();

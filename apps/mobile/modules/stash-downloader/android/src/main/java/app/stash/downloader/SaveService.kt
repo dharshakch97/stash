@@ -89,6 +89,15 @@ object Notices {
       .setContentIntent(openApp(context)).setAutoCancel(true).build())
   }
 
+  private const val UPDATED_ID = 2
+  fun updated(context: Context, version: String) {
+    channel(context, "updated", "Updates to Stash", NotificationManagerCompat.IMPORTANCE_DEFAULT)
+    show(context, UPDATED_ID, NotificationCompat.Builder(context, "updated")
+      .setSmallIcon(R.drawable.stash_notification).setContentTitle("Stash is updated").setContentText("You now have version $version. Tap to open it.")
+      .setContentIntent(openApp(context)).setAutoCancel(true).build())
+  }
+  fun clearUpdated(context: Context) = NotificationManagerCompat.from(context).cancel(UPDATED_ID)
+
   fun show(context: Context, id: Int, notice: Notification) {
     // Without permission Android shows nothing. Saving still works.
     try { (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, notice) } catch (_: SecurityException) { }

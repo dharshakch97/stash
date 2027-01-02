@@ -58,13 +58,18 @@ export function IconButton({ name, label, onPress, colour, expanded }: { name: I
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} onPress={onPress} style={s.icon}><Icon name={name} colour={colour} /></Pressable>;
 }
 
-export function Button({ label, onPress, app, look = 'dark', disabled }: { label: string; onPress: () => void; app?: AppId; look?: 'dark' | 'dashed'; disabled?: boolean }) {
+export function Button({ label, onPress, app, look = 'dark', disabled }: { label: string; onPress: () => void; app?: AppId; look?: 'dark' | 'dashed' | 'red'; disabled?: boolean }) {
   const text = <T kind="bold" style={{ fontSize: 17, color: look === 'dashed' ? C.ink : '#fff' }}>{label}</T>;
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => ({ opacity: pressed || disabled ? 0.7 : 1 })}>
-      {app && look === 'dark' ? <AppFill app={app} style={s.button}>{text}</AppFill> : <View style={[s.button, look === 'dashed' ? s.dashed : { backgroundColor: C.ink }]}>{text}</View>}
+      {app && look === 'dark' ? <AppFill app={app} style={s.button}>{text}</AppFill> : <View style={[s.button, look === 'dashed' ? s.dashed : { backgroundColor: look === 'red' ? C.red : C.ink }]}>{text}</View>}
     </Pressable>
   );
+}
+
+/** A small button that stays dark while it is the chosen one. */
+export function Chip({ label, on = false, onPress, look, colour = C.ink, disabled }: { label: string; on?: boolean; onPress: () => void; look?: 'dashed'; colour?: string; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: on, disabled }} disabled={disabled} onPress={onPress} style={[s.chip, look === 'dashed' && s.chipDashed, on && s.chipOn]}><T kind="bold" style={{ color: on ? '#fff' : colour }}>{label}</T></Pressable>;
 }
 
 /** Text with a line under it. Android cuts off a normal underline in this font, so the line is a border. */
@@ -84,5 +89,8 @@ const s = StyleSheet.create({
   icon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 54, paddingHorizontal: 20, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   dashed: { minHeight: 48, borderWidth: 2, borderStyle: 'dashed', borderColor: '#6b7686' },
+  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 2, borderColor: C.edge, borderRadius: 12, backgroundColor: C.card },
+  chipDashed: { borderStyle: 'dashed', borderColor: '#6b7686' },
+  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
 });

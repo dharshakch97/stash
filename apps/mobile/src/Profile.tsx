@@ -5,6 +5,7 @@ import Stash, { messageOf } from '../modules/stash-downloader/src';
 import { USUAL } from '@stash/shared';
 import { about, formatSize, plural, type Library } from './library';
 import { useQueue, usualQuality } from './queue';
+import { installed, UpdateSection } from './Update';
 import { AppFill, Button, C, Dot, field, Icon, IconButton, LinkButton, T } from './ui';
 
 export function Profile({ library, root, onChangeRoot, onBack }: { library: Library; root: string; onChangeRoot: () => void; onBack: () => void }) {
@@ -82,6 +83,10 @@ export function Profile({ library, root, onChangeRoot, onBack }: { library: Libr
           <T kind="heading">Where videos are kept</T>
           <View style={s.line}><T style={{ flex: 1 }}>{root.toLowerCase() === 'stash' ? root : `${root} / Stash`}, on this phone</T><LinkButton label="Change" disabled={!!step} onPress={onChangeRoot} /></View>
           <T kind="quiet">Changing this does not move the videos you already have.</T>
+        </View>
+        <View style={s.section}>
+          <T kind="heading">Stash {installed.version}</T>
+          <UpdateSection />
         </View>
         <View style={s.section}>
           <T kind="heading">Downloader</T>
