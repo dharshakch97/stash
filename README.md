@@ -41,7 +41,7 @@ https://github.com/dharshakch97/stash/releases/latest/download/stash.apk
 
 It downloads on the phone itself, so it needs no computer. It asks where to keep your videos, then works like the web app: paste a link, and find your videos by folder or search. Keep the app open while it saves.
 
-Merging a pull request into `main` publishes a new version, and the link above then gives that one. Merging into a `release/` branch also publishes a version, but only on the releases page: the link does not change. To publish by hand, open **Actions > Android APK > Run workflow** on GitHub.
+Merging a pull request that changes the Android app into `main` publishes a new version, and the link above then gives that one. Merging into a `release/` branch also publishes a version, but only on the releases page: the link does not change. Changes to the web app or the documents do not publish anything. Each version also has a `version.json`, with its number, notes, APK address and checksum, which the app uses to find updates. To publish by hand, open **Actions > Android APK > Run workflow** on GitHub.
 
 To build it on a Mac, install Java 17 and the Android SDK, set `JAVA_HOME` and `ANDROID_HOME`, then run `npm install` and `npm run apk` in `apps/mobile`.
 

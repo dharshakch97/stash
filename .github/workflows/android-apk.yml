@@ -1,13 +1,18 @@
 # Builds the Android app and puts it in a GitHub release.
-# Runs when a pull request is merged into main or a release/ branch. To run it by hand,
-# open the Actions tab: "Android APK", then "Run workflow".
+# Runs when a pull request that changes the app is merged into main or a release/ branch.
+# Changes to the web app or the documents do not make a new version. To run it by hand, open the Actions tab: "Android APK", then "Run workflow".
 # Only builds from main change the shared link below, so a fix to an old version does not replace the newest one.
 # The newest APK is always at: https://github.com/<owner>/<repo>/releases/latest/download/stash.apk
+# Beside it is version.json, which the app reads to find out about updates. It needs no token.
 name: Android APK
 
 on:
   push:
     branches: [main, 'release/**']
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
     inputs:
       notes:
@@ -99,8 +104,19 @@ jobs:
             case "$NOTES" in "Merge pull request"*) NOTES="$(git log -1 --format=%b | head -n 1)" ;; esac
             NOTES="${NOTES:+${NOTES%.}.}"
           fi
+          NOTES="${NOTES:-Test version.}"
+          export NOTES
+          export APK_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/android-v$VERSION/stash.apk"
+          node -e '
+            const fs = require("node:fs");
+            const sha256 = require("node:crypto").createHash("sha256").update(fs.readFileSync("stash.apk")).digest("hex");
+            const { version, android } = JSON.parse(fs.readFileSync("apps/mobile/app.json", "utf8")).expo;
+            const { NOTES: notes, APK_URL: url } = process.env;
+            fs.writeFileSync("version.json", JSON.stringify({ versionCode: android.versionCode, version, notes, url, sha256 }, null, 2) + "\n");
+          '
+          cat version.json
           latest=false
           if [ "$GITHUB_REF_NAME" = main ]; then latest=true; fi
-          gh release create "android-v$VERSION" stash.apk --target "$GITHUB_SHA" --latest="$latest" \
+          gh release create "android-v$VERSION" stash.apk version.json --target "$GITHUB_SHA" --latest="$latest" \
             --title "Stash for Android $VERSION" \
-            --notes "${NOTES:-Test version.} For Android 7 and newer. Download stash.apk on the phone and open it to install."
+            --notes "$NOTES For Android 7 and newer. Download stash.apk on the phone and open it to install."
