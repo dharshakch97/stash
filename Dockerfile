@@ -1,5 +1,5 @@
 # The web pages are built first, then copied into a smaller image that runs the server.
-FROM node:24-trixie-slim AS web
+FROM node:26-trixie-slim AS web
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/server/package.json apps/server/
@@ -10,7 +10,7 @@ COPY packages/shared packages/shared
 COPY apps/web apps/web
 RUN npm run build -w @stash/web
 
-FROM node:24-trixie-slim
+FROM node:26-trixie-slim
 # Before the code, so changing the code does not download these again.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv ca-certificates \
