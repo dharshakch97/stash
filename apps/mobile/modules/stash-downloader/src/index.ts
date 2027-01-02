@@ -5,7 +5,7 @@ export interface SavedFile { uri: string; name: string; app: string; folder: str
 export interface Listing { folders: { app: string; name: string }[]; files: SavedFile[] }
 export interface About { duration: number; lines: number; picture: string | null }
 
-declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string }) => void; onQueue: () => void }> {
+declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string }) => void; onQueue: () => void; onUpdate: (e: { percent: number }) => void }> {
   /** The name of the chosen folder, or null when none is chosen or it can no longer be used. */
   getFolder(): Promise<string | null>;
   pickFolder(): Promise<string | null>;
@@ -14,6 +14,15 @@ declare class StashDownloader extends NativeModule<{ onLine: (e: { line: string 
   /** Gets the newest yt-dlp now and returns its version. Fails while a video is being saved. */
   updateDownloader(): Promise<string>;
   downloaderVersion(): Promise<string>;
+  /** The installed version of Stash. */
+  appVersion(): { version: string; code: number };
+  /** version.json of the newest release. */
+  newestVersion(): Promise<string>;
+  /** False until the owner lets Stash install apps. Android asks for this once. */
+  mayInstall(): boolean;
+  askToInstall(): void;
+  /** Downloads and checks the APK in a version.json, then lets Android ask the owner. Stash closes when it works. */
+  installUpdate(update: string): Promise<void>;
   /** Runs yt-dlp and returns what it printed. */
   run(args: string[], url: string): Promise<string>;
   /** The same without onLine events, for answers too long to send line by line. */

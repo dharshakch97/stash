@@ -97,7 +97,10 @@ Expo and React Native. The screens follow `design/screens/08` to `13` and are wr
 - The save screen's look-up may run beside a download, under its own process name. yt-dlp is never replaced while it is running.
 - Sharing, the queue, cancel, resuming after the app was killed and "Ask each time" were tested on virtual Android 16; sharing two links also on Android 7 (28 December 2026).
 - **Copied links:** read only when Stash's window has the focus. Android blocks reading in the background; do not work around it. `takeCopied()` checks the time of the copy first, because Android 12 and newer show a note on every read. `seenLinks` holds the last 300 links that were copied, pasted, shared or saved, so none is picked up twice. Turned off, the clipboard is not read at all.
-- Not built yet: updates inside the app, notes, move, rename, delete, resuming where you stopped.
+- **Updates to Stash:** `Updates.kt` reads `version.json` from the newest GitHub release, downloads the APK over HTTPS, checks the sha256 and hands it to `PackageInstaller`. Only addresses under this repository's releases are accepted. `src/Update.tsx` looks at most every six hours when Stash opens, and again when Update is tapped. Never install during a save.
+- Android's install question can only open while Stash is in front, so `Updates.ask()` shows it when Stash comes back. `UpdateReceiver` shows the notification after the update.
+- To test updating, build two versions whose `RELEASES` points to a local server (10.0.2.2 from a virtual phone). Never commit that. Tested this way on virtual Android 7 and 16 (2 January 2027).
+- Not built yet: notes, move, rename, delete, resuming where you stopped.
 
 ## Writing in the interface
 

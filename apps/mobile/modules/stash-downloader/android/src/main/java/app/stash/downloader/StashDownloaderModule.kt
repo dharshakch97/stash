@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.util.Log
 import android.provider.DocumentsContract.Document
+import androidx.core.content.pm.PackageInfoCompat
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -47,9 +48,10 @@ class StashDownloaderModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("StashDownloader")
-    Events("onLine", "onQueue")
+    Events("onLine", "onQueue", "onUpdate")
     OnCreate { Queue.onChange = { try { sendEvent("onQueue") } catch (_: Exception) { } } }
     OnDestroy { Queue.onChange = null }
+    OnActivityEntersForeground { Notices.clearUpdated(context); Updates.ask(context) }
 
     // ---------- the folder the owner chose ----------
     AsyncFunction("getFolder") Coroutine { -> withContext(Dispatchers.IO) { chosenTree()?.let { shownName(it) } } }
@@ -99,6 +101,19 @@ class StashDownloaderModule : Module() {
     }
 
     Function("cancelLookUp") { YoutubeDL.getInstance().destroyProcessById(LOOKING); Unit }
+
+    // ---------- new versions of Stash ----------
+    Function("appVersion") { context.packageManager.getPackageInfo(context.packageName, 0).let { mapOf("version" to it.versionName, "code" to PackageInfoCompat.getLongVersionCode(it).toDouble()) } }
+    AsyncFunction("newestVersion") Coroutine { -> withContext(Dispatchers.IO) { Updates.newest() } }
+    Function("mayInstall") { Updates.allowed(context) }
+    Function("askToInstall") { Updates.askToAllow(context) }
+    AsyncFunction("installUpdate") Coroutine { update: String -> withContext(Dispatchers.IO) {
+      val file = Updates.download(context, JSONObject(update)) { sendEvent("onUpdate", mapOf("percent" to it)) }
+      // Installing closes Stash, so it waits for a look-up but not for a whole video.
+      if (!inUse.writeLock().tryLock(20, TimeUnit.SECONDS)) throw StashError("A video is being saved. Install the update when it has finished.")
+      inUse.writeLock().unlock()
+      Updates.install(context, file)
+    } }
 
     // ---------- the queue ----------
     Function("queue") { Queue.json(context) }

@@ -20,6 +20,7 @@ import { QueueList } from './QueueList';
 import { add, addUsual, copiedLink, remember, resume } from './queue';
 import { Save } from './SaveScreen';
 import { SoundPlayer } from './SoundPlayer';
+import { checkSometimes, UpdateCard } from './Update';
 import { APP_LOOK, AppFill, Button, C, field, FONT, Icon, IconButton, LinkButton, T } from './ui';
 import { useView, VideoList, ViewSwitch } from './VideoList';
 
@@ -58,6 +59,7 @@ function Main() {
     if (!root) return;
     const check = () => {
       resume();
+      checkSometimes();
       const ask = (link: Link) => { remember(link.url); setMenu(false); setQuery(null); setUrl(link.url); setStack([HOME, { name: 'save', link }]); };
       const text = Stash.takeShared();
       if (text) {
@@ -190,6 +192,7 @@ function Home({ library, bar, url, setUrl, onLink, onWatch }: { library: Library
                 <TextInput style={s.pasteInput} accessibilityLabel="Video link" placeholder="Paste a link" placeholderTextColor="#5d6776" autoCapitalize="none" autoCorrect={false} inputMode="url" value={url} onChangeText={change} />
               </View>
               <Button label="Save video" app={app ?? undefined} onPress={save} />
+              <UpdateCard canHide />
               <QueueList />
               <NameFixes library={library} />
               {message && <T kind={message.bad ? 'error' : 'semi'} accessibilityLiveRegion="polite">{message.text}</T>}
